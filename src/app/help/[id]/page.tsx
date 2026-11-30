@@ -149,7 +149,7 @@ export default function HelpArticlePage() {
               style={{ gap: '12px', padding: '16px 18px', borderRadius: '16px', background: 'var(--bg-surface-elevated)' }}
             >
               <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                {voted === null ? 'Was this helpful?' : voted ? 'Thanks for the feedback! 🎉' : 'Thanks — we’ll improve this article.'}
+                {voted === null ? 'Was this helpful?' : voted ? 'Thanks for the feedback! 🎉' : 'Thanks, we’ll improve this article.'}
               </span>
               {voted === null && (
                 <div className="flex items-center" style={{ gap: '8px' }}>

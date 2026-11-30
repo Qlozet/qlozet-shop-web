@@ -286,7 +286,7 @@ export default function MeasurementsSection({ activeSection, setActiveSection }:
           {flag && <PhotoChip flag={flag} />}
           {meta && (
             <span
-              title={(tier === 'rough' ? 'A rough estimate — please double-check this one.' : tier === 'measured' ? 'Measured from your silhouette.' : 'Calculated from your other measurements.') + maeNote}
+              title={(tier === 'rough' ? 'A rough estimate. Please double-check this one.' : tier === 'measured' ? 'Measured from your silhouette.' : 'Calculated from your other measurements.') + maeNote}
               style={{ fontSize: '9px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', padding: '3px 8px', borderRadius: '100px', color: meta.color, background: meta.bg, whiteSpace: 'nowrap' }}
             >
               {meta.label}
@@ -962,7 +962,7 @@ export default function MeasurementsSection({ activeSection, setActiveSection }:
             <div className="flex flex-col" style={{ gap: '3px' }}>
               <span style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)' }}>Tailoring measurements</span>
               <span style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.5 }}>
-                Derived for your tailor — amber ones are estimates worth double-checking.
+                Derived for your tailor. Amber ones are estimates worth double-checking.
               </span>
             </div>
             <div style={cardStyle}>

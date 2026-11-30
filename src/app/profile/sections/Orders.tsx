@@ -202,7 +202,7 @@ function PreshipCard({ order, refetch }: { order: Order; refetch: () => void }) 
       });
       setRequesting(false);
       setNote('');
-      toast.success(approve ? 'Approved — the tailor will ship your piece.' : 'Change request sent to the tailor.');
+      toast.success(approve ? 'Approved. The tailor will ship your piece.' : 'Change request sent to the tailor.');
       refetch();
     } catch (err) {
       toast.error(apiErrMsg(err, 'Could not send your review. Please try again.'));
@@ -238,13 +238,13 @@ function PreshipCard({ order, refetch }: { order: Order; refetch: () => void }) 
     <Section title="Pre-ship Approval">
       {preship.status === 'approved' && (
         <div className="flex items-center" style={{ gap: '8px', fontSize: '12px', fontWeight: 700, color: '#2D6A4F' }}>
-          <BadgeCheck size={15} /> You approved — the tailor is shipping your piece.
+          <BadgeCheck size={15} /> You approved. The tailor is shipping your piece.
         </div>
       )}
       {preship.status === 'changes_requested' && (
         <div className="flex flex-col" style={{ gap: '6px' }}>
           <div className="flex items-center" style={{ gap: '8px', fontSize: '12px', fontWeight: 700, color: '#EA6A0E' }}>
-            <RotateCcw size={14} /> Changes requested — waiting for the tailor to resubmit.
+            <RotateCcw size={14} /> Changes requested. Waiting for the tailor to resubmit.
           </div>
           {preship.customer_note && (
             <p style={{ fontSize: '12px', color: MUTE, margin: 0 }}>&ldquo;{preship.customer_note}&rdquo;</p>
@@ -255,7 +255,7 @@ function PreshipCard({ order, refetch }: { order: Order; refetch: () => void }) 
         <p style={{ fontSize: '12.5px', color: MUTE, lineHeight: 1.6, margin: 0 }}>
           {balanceDue && plan
             ? `Your outfit is finished! Check the photos below. Pay the ₦${Math.round(plan.balance_amount).toLocaleString()} balance to approve it and the tailor ships it, or tell them what to adjust.`
-            : <>Your outfit is finished! Check the photos below — approve it to ship, or
+            : <>Your outfit is finished! Check the photos below. Approve it to ship, or
           tell the tailor what to adjust. If you don&apos;t respond within 72 hours it
           ships automatically.</>}
         </p>
@@ -430,7 +430,7 @@ function FitFeedbackCard({ order, refetch }: { order: Order; refetch: () => void
     return (
       <Section title="How did it fit?">
         <div className="flex items-center" style={{ gap: '8px', fontSize: '12px', fontWeight: 700, color: opt?.color ?? INK }}>
-          <BadgeCheck size={15} /> You said: {opt?.label ?? given.fit}. Thanks — this helps us match you better.
+          <BadgeCheck size={15} /> You said: {opt?.label ?? given.fit}. Thanks, this helps us match you better.
         </div>
         {(given.issues?.length ?? 0) > 0 && (
           <div className="flex flex-wrap" style={{ gap: '6px' }}>
@@ -907,7 +907,7 @@ export default function OrdersSection({
                   </div>
                   <span style={{ fontSize: '11px', color: MUTE, lineHeight: 1.5 }}>
                     {item.measurementSetName ? (
-                      <>Sewn to <b style={{ color: INK }}>{item.measurementSetName}</b>&apos;s measurements — locked at order time, so later edits to the profile don&apos;t affect this garment.</>
+                      <>Sewn to <b style={{ color: INK }}>{item.measurementSetName}</b>&apos;s measurements, locked at order time, so later edits to the profile don&apos;t affect this garment.</>
                     ) : (
                       'The measurements saved to your profile are used to tailor this order.'
                     )}
@@ -1253,7 +1253,7 @@ export default function OrdersSection({
               <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>On-Time Promise</span>
             </div>
             <p style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.5 }}>
-              If a vendor ships your order late, we automatically credit compensation to your wallet — no need to ask.
+              If a vendor ships your order late, we automatically credit compensation to your wallet. No need to ask.
             </p>
           </div>
         </div>

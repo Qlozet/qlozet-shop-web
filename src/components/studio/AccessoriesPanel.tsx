@@ -66,7 +66,7 @@ export const AccessoriesPanel: React.FC<AccessoriesPanelProps> = ({
         </span>
         {isStudioMode && (
           <span style={{ fontSize: '10.5px', color: 'var(--text-muted)', lineHeight: 1.4 }}>
-            Finishing details your tailor applies to the garment — priced in their quote.
+            Finishing details your tailor applies to the garment, priced in their quote.
           </span>
         )}
       </div>

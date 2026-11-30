@@ -860,7 +860,7 @@ function BespokeContent() {
                               <button
                                 onClick={(e) => { e.preventDefault(); e.stopPropagation(); setQuotesDesignId(design.id); }}
                                 aria-label="View quotes"
-                                title={(design as any).rawStatus === 'quoted' ? 'Prices are in — view quotes' : 'View quote requests'}
+                                title={(design as any).rawStatus === 'quoted' ? 'Prices are in: view quotes' : 'View quote requests'}
                                 className="flex items-center justify-center transition-all hover:scale-110"
                                 style={{
                                   width: '36px',

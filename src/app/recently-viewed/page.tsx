@@ -162,7 +162,7 @@ export default function RecentlyViewedPage() {
           Recently viewed
         </h1>
         <p style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
-          The last {validItems.length} product{validItems.length === 1 ? '' : 's'} and shops you opened — newest first.
+          The last {validItems.length} product{validItems.length === 1 ? '' : 's'} and shops you opened, newest first.
         </p>
       </div>
 

@@ -153,7 +153,7 @@ function PaymentVerifyInner() {
             <Body>
               {slow
                 ? "This is taking longer than usual. If you closed the payment page without paying, nothing was charged."
-                : 'Hang tight — this usually takes a few seconds.'}
+                : 'Hang tight, this usually takes a few seconds.'}
             </Body>
             {slow && (
               <Actions>
@@ -197,7 +197,7 @@ function PaymentVerifyInner() {
             <Heading>Payment confirmed</Heading>
             <Body>
               {reservationId
-                ? 'Your fabric reservation is active — share the link with your guests.'
+                ? 'Your fabric reservation is active. Share the link with your guests.'
                 : claimReservationId
                   ? 'Your fabric is claimed! Your yards are secured under this event.'
                   : bespokePayment === 'balance'
@@ -228,7 +228,7 @@ function PaymentVerifyInner() {
             <Heading>Payment not confirmed</Heading>
             <Body>
               We couldn&apos;t confirm your payment yet. If you were charged it may still be
-              processing — check your orders shortly. Otherwise you can try again.
+              processing, so check your orders shortly. Otherwise you can try again.
             </Body>
             {reference && <Ref value={reference} />}
             <Actions>

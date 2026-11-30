@@ -49,7 +49,7 @@ export default function DiscountsPage() {
         <div className="flex flex-col items-center justify-center text-center" style={{ padding: '64px 24px', gap: '10px' }}>
           <p style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>No active discounts right now</p>
           <p style={{ fontSize: '13px', color: 'var(--text-muted)', maxWidth: '320px', lineHeight: 1.6 }}>
-            Check back soon — vendors run offers throughout the week.
+            Check back soon. Stores run offers throughout the week.
           </p>
         </div>
       )}

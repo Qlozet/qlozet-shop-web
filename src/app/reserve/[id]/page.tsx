@@ -530,7 +530,7 @@ export default function ReservationPage() {
                   <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Sign in below to choose a delivery address.</p>
                 ) : addresses.length === 0 ? (
                   <p style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.6 }}>
-                    No saved delivery address —{' '}
+                    You have no saved delivery address, so{' '}
                     <Link href="/profile?tab=address-book" style={{ color: 'var(--brand-brown)', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: '2px' }}>
                       add one in your address book
                     </Link>{' '}
@@ -679,7 +679,7 @@ export default function ReservationPage() {
             </div>
             <p style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)' }}>Almost Ready</p>
             <p style={{ fontSize: '13px', color: 'var(--text-muted)', textAlign: 'center', maxWidth: '320px', lineHeight: 1.6 }}>
-              The organizer is completing this reservation&apos;s setup. Check back in a moment — your yards aren&apos;t going anywhere yet.
+              The organizer is completing this reservation&apos;s setup. Check back in a moment. Your yards aren&apos;t going anywhere yet.
             </p>
             <button
               onClick={() => window.location.reload()}

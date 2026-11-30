@@ -376,7 +376,7 @@ export default function StorePage({ storeKey }: { storeKey: string }) {
             >
               <Clock size={12} color="#FFFFFF" />
               <span className="text-xs font-bold" style={{ color: '#FFFFFF' }}>
-                Fully booked — not taking new orders right now
+                Fully booked. Not taking new orders right now
               </span>
             </div>
           )}

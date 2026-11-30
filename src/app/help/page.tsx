@@ -220,7 +220,7 @@ function HelpHome() {
                 <div>
                   <p style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Talk to our support team</p>
                   <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px', lineHeight: 1.6 }}>
-                    Send us a message and follow the conversation in My Tickets — replies also land in your notifications.
+                    Send us a message and follow the conversation in My Tickets. Replies also land in your notifications.
                   </p>
                 </div>
               </div>

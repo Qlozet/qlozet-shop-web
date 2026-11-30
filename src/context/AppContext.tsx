@@ -417,7 +417,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         {
           id: 'res_demo_1',
           fabricId: 'prod_5',
-          fabricName: 'Ankara Wax Print — Rust Orange',
+          fabricName: 'Ankara Wax Print, Rust Orange',
           fabricImage: '/image/ankara.png',
           fabricPrice: 35000,
           eventName: 'Adebayo Wedding',

@@ -173,7 +173,7 @@ export default function Notifications() {
               )}
             </div>
             <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '6px', marginBottom: 0 }}>
-              Order updates, bespoke approvals and payments — all in one place.
+              Order updates, bespoke approvals and payments, all in one place.
             </p>
           </div>
           {unread > 0 && (
