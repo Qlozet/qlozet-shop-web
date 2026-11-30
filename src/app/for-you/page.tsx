@@ -363,8 +363,10 @@ export default function ForYouPage() {
                   <Link
                     key={v.vendorId}
                     href={`/vendor/${v.vendorId}`}
-                    className="group relative flex-shrink-0 snap-start overflow-hidden flex flex-col justify-end"
-                    style={{ width: '210px', height: '150px', borderRadius: '16px', background: 'rgba(255,255,255,0.12)', textDecoration: 'none' }}
+                    // Beside "Pick up where you left off" (2xl pairs the boxes),
+                    // as tall as its tiles, like the app on a tablet.
+                    className="group relative flex-shrink-0 snap-start overflow-hidden flex flex-col justify-end h-[150px] 2xl:h-[256px]"
+                    style={{ width: '210px', borderRadius: '16px', background: 'rgba(255,255,255,0.12)', textDecoration: 'none' }}
                   >
                     {cover ? (
                       <Image
