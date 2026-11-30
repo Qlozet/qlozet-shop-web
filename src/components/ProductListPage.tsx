@@ -208,7 +208,7 @@ export function ProductListPage({ title, subtitle, products, loading, emptyText,
         >
           <p style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Nothing here yet</p>
           <p style={{ fontSize: '13px', color: 'var(--text-muted)', maxWidth: '320px', lineHeight: 1.6 }}>
-            {emptyText ?? 'Check back soon — new pieces land all the time.'}
+            {emptyText ?? 'Check back soon. New pieces land all the time.'}
           </p>
         </div>
       )}

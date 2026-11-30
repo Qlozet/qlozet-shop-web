@@ -191,7 +191,7 @@ function RegisterContent() {
     } catch (err: any) {
       setResendMsg(
         err?.response?.data?.message ??
-          'Could not resend just now — try again shortly.'
+          'Could not resend just now. Try again shortly.'
       );
     }
   };

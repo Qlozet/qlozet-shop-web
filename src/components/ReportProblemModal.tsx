@@ -128,7 +128,7 @@ export const ReportProblemModal: React.FC<ReportProblemModalProps> = ({
       </div>
       <p style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)' }}>Report submitted</p>
       <p style={{ fontSize: '13px', color: 'var(--text-muted)', maxWidth: '320px' }}>
-        We&apos;ve opened a case with the vendor. Our team will review the evidence and resolve it — you&apos;ll be notified of the outcome.
+        We&apos;ve opened a case with the vendor. Our team will review the evidence and resolve it, and you&apos;ll be notified of the outcome.
       </p>
     </div>
   ) : (
@@ -138,8 +138,8 @@ export const ReportProblemModal: React.FC<ReportProblemModalProps> = ({
       </h3>
       <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '18px' }}>
         {notYetDelivered
-          ? 'Tell us about the parcel that has not arrived — we’ll take it up with the vendor and the courier.'
-          : 'Tell us what happened — we’ll open a case with the vendor.'}
+          ? 'Tell us about the parcel that has not arrived and we’ll take it up with the vendor and the courier.'
+          : 'Tell us what happened and we’ll open a case with the vendor.'}
       </p>
 
       <div className="flex flex-col" style={{ gap: '16px' }}>

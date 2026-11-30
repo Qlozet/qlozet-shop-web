@@ -124,7 +124,7 @@ export function AddressAutocomplete({ value, onChange, variant = 'box', placehol
           {query.length > 0 && (usingGoogle ? predictions.length === 0 : localMatches.length === 0) && (
             <div className="flex items-center" style={{ padding: '14px', gap: '8px' }}>
               <Search size={14} color="var(--text-muted)" />
-              <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>No matches — you can type it in full.</span>
+              <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>No matches. You can type it in full.</span>
             </div>
           )}
         </div>

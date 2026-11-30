@@ -294,7 +294,7 @@ export default function CheckoutPage() {
     // silently defaulted to Paystack and returned a confusing "unable to
     // initialize payment" error when no card had been added.
     if (!selected) {
-      setPayError('Please choose how you want to pay — add a card or select Pay with Wallet.');
+      setPayError('Please choose how you want to pay: add a card or select Pay with Wallet.');
       return;
     }
     setPayError('');
@@ -342,7 +342,7 @@ export default function CheckoutPage() {
         window.location.href = paymentUrl;
         return;
       }
-      setPayError('We could not start the card payment. Your order was not charged — please try again.');
+      setPayError('We could not start the card payment. Your order was not charged. Please try again.');
       setIsProcessing(false);
       return;
     }
@@ -686,7 +686,7 @@ export default function CheckoutPage() {
                   sub:
                     currency === 'NGN'
                       ? 'Pay securely by card, bank transfer or USSD'
-                      : 'International cards — pay securely with Stripe',
+                      : 'International cards, paid securely with Stripe',
                   Icon: CreditCard,
                 },
                 {
@@ -818,7 +818,7 @@ export default function CheckoutPage() {
               <ul style={{ margin: 0, paddingLeft: '22px' }}>
                 {checkout.unavailableItems.map((it) => (
                   <li key={it.product_id} style={{ fontSize: '11.5px', color: '#8A1E24', lineHeight: 1.7 }}>
-                    <strong>{it.product_name}</strong> — {it.reason}
+                    <strong>{it.product_name}</strong>: {it.reason}
                   </li>
                 ))}
               </ul>
@@ -995,7 +995,7 @@ export default function CheckoutPage() {
                     Deliver To
                   </h3>
                   <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '18px' }}>
-                    Choose where this order ships — shipping rates update for
+                    Choose where this order ships. Shipping rates update for
                     the new address.
                   </p>
                   <div className="flex flex-col" style={{ gap: '8px' }}>

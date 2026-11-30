@@ -74,11 +74,11 @@ export function findReturnFor(
 }
 
 export const RETURN_STATUS_LABELS: Record<string, string> = {
-  requested: 'Return requested — awaiting vendor review',
-  vendor_approved: 'Return approved — ship the items back',
+  requested: 'Return requested, awaiting vendor review',
+  vendor_approved: 'Return approved. Ship the items back',
   vendor_rejected: 'Return rejected by the vendor',
   return_shipped: 'Return in transit to the vendor',
-  received: 'Items received — refund processing',
+  received: 'Items received, refund processing',
   refund_processed: 'Refund processed',
   closed: 'Return closed',
 };

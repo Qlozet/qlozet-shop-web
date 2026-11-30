@@ -217,7 +217,7 @@ export const ReserveFabricModal: React.FC<ReserveFabricModalProps> = ({
             {!canReserve && (
               <div style={{ fontSize: '12px', fontWeight: 700, color: '#B4232A', background: 'rgba(180,35,42,0.06)', border: '1px solid rgba(180,35,42,0.15)', borderRadius: '10px', padding: '10px 12px' }}>
                 {soldOut || cap <= 0
-                  ? 'This fabric is sold out — reservation unavailable.'
+                  ? 'This fabric is sold out, so it can’t be reserved.'
                   : `Not enough fabric to reserve (only ${cap} yd left, minimum ${floor}).`}
               </div>
             )}

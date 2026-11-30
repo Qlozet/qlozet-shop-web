@@ -177,7 +177,7 @@ export default function TrackOrder({ activeSection, setActiveSection, selectedOr
       )}
       {!isReturn && order.status === 'Refused' && (
         <div style={{ ...cardStyle, borderColor: 'rgba(239,68,68,0.25)' }}>
-          <p style={{ padding: '14px 16px', fontSize: '12.5px', fontWeight: 700, color: '#EF4444', margin: 0 }}>This order was cancelled — any payment has been refunded.</p>
+          <p style={{ padding: '14px 16px', fontSize: '12.5px', fontWeight: 700, color: '#EF4444', margin: 0 }}>This order was cancelled. Any payment has been refunded.</p>
         </div>
       )}
       {!isReturn && order.status === 'Returned' && (

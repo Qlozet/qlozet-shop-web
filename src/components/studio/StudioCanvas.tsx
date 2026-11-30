@@ -137,7 +137,7 @@ export const StudioCanvas: React.FC<StudioCanvasProps> = ({
                 NO DESIGN YET?
               </p>
               <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '8px', lineHeight: 1.5, maxWidth: '280px' }}>
-                Select a style, fabric, and details — then tap Generate to preview your outfit.
+                Select a style, fabric, and details, then tap Generate to preview your outfit.
               </p>
             </div>
           </div>

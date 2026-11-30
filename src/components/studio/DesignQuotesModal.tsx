@@ -38,9 +38,9 @@ const naira = (n?: number) =>
 const STATUS_LABELS: Record<string, string> = {
   pending: 'Awaiting the tailor’s quote',
   draft: 'The tailor is preparing a quote',
-  revision_requested: 'Changes requested — awaiting the tailor’s update',
+  revision_requested: 'Changes requested, awaiting the tailor’s update',
   declined: 'Declined',
-  expired: 'Expired — you can ask another tailor',
+  expired: 'Expired. You can ask another tailor',
 };
 
 const quoteTotal = (q: BespokeQuote): number => {
@@ -465,7 +465,7 @@ export const DesignQuotesModal: React.FC<DesignQuotesModalProps> = ({
                         const line = a.address || a.address_line_1 || '';
                         return (
                           <option key={id} value={id}>
-                            {who} — {line}{a.city ? `, ${a.city}` : ''}{a.is_default ? ' (default)' : ''}
+                            {who}: {line}{a.city ? `, ${a.city}` : ''}{a.is_default ? ' (default)' : ''}
                           </option>
                         );
                       })}
@@ -690,7 +690,7 @@ export const DesignQuotesModal: React.FC<DesignQuotesModalProps> = ({
                         </button>
                         <p style={{ fontSize: '10px', color: 'var(--text-muted)', textAlign: 'center', margin: 0 }}>
                           {walletBalance < payable
-                            ? `Insufficient wallet balance (₦${walletBalance.toLocaleString()}) — top up or pay with card.`
+                            ? `Insufficient wallet balance (₦${walletBalance.toLocaleString()}). Top up or pay with card.`
                             : `Wallet balance: ₦${walletBalance.toLocaleString()}`}
                         </p>
                         <button
@@ -726,7 +726,7 @@ export const DesignQuotesModal: React.FC<DesignQuotesModalProps> = ({
                         <CancellationNotice variant="bespoke" style={{ justifyContent: 'center' }} />
                         {isConverted && (
                           <p style={{ fontSize: '10px', color: 'var(--text-muted)', textAlign: 'center' }}>
-                            You&apos;ll be charged {naira(payable)} — the converted price is an estimate.
+                            You&apos;ll be charged {naira(payable)}. The converted price is an estimate.
                           </p>
                         )}
                         {revisionFor === q._id ? (
@@ -736,7 +736,7 @@ export const DesignQuotesModal: React.FC<DesignQuotesModalProps> = ({
                               onChange={(e) => setRevisionMsg(e.target.value)}
                               maxLength={1000}
                               rows={3}
-                              placeholder='Tell the tailor what you’d like changed — price, timeline, materials…'
+                              placeholder='Tell the tailor what you’d like changed: price, timeline, materials…'
                               style={{
                                 width: '100%', fontSize: '12px', color: 'var(--text-primary)',
                                 background: 'var(--bg-base)', border: '1px solid var(--border-glass)',

@@ -16,7 +16,7 @@ export default function TopRatedPage() {
       subtitle="Highest rated by shoppers"
       products={products}
       loading={loading}
-      emptyText="No rated products yet — ratings appear as orders complete."
+      emptyText="No rated products yet. Ratings appear as orders complete."
     />
   );
 }

@@ -429,7 +429,7 @@ function StudioContent() {
   const handleShare = useCallback(async () => {
     const img = customization.currentImage || customization.generatedImages[0];
     if (!img) {
-      toast.error('Generate a design first — there is nothing to share yet.');
+      toast.error('Generate a design first. There is nothing to share yet.');
       return;
     }
     const name = (customization.designName || designName || 'My Qlozet design').trim();
@@ -463,7 +463,7 @@ function StudioContent() {
       if (typeof navigator.share === 'function') {
         await navigator.share({
           title: name,
-          text: `${name} — designed in Qlozet Bespoke Studio`,
+          text: `${name}, designed in Qlozet Bespoke Studio`,
           url: img,
         });
         return;
@@ -501,7 +501,7 @@ function StudioContent() {
         window.location.href = '/bespoke';
       }, 600);
     } else {
-      toast.error('Could not delete — designs already in production can’t be removed.');
+      toast.error('Could not delete. Designs already in production can’t be removed.');
       setDeleting(false);
     }
   }, [savedId, deleting, cancelDesign]);
@@ -514,7 +514,7 @@ function StudioContent() {
       const created = await createDesign(buildPayload(`${baseName} (Copy)`));
       if (created?._id) {
         toast.success('Design duplicated', {
-          description: `“${baseName} (Copy)” is in My Designs — opening it…`,
+          description: `“${baseName} (Copy)” is in My Designs. Opening it…`,
         });
         // Brief pause so the toast lands before the hard navigation (which the
         // studio needs to re-initialise cleanly on the copy). The copy holds
@@ -926,7 +926,7 @@ function StudioContent() {
                       border: '1px solid var(--border-glass)', cursor: 'pointer',
                     }}
                   >
-                    Skip — Design from Scratch
+                    Skip and design from scratch
                   </button>
                 </div>
               )}

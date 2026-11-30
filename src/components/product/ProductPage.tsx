@@ -1928,7 +1928,7 @@ export default function ProductDetailsPage({ productKey }: { productKey: string 
                       lineHeight: 1.5,
                     }}
                   >
-                    Photos of {selectedColor} are coming soon — the images
+                    Photos of {selectedColor} are coming soon. The images
                     above show another colourway of the same piece.
                   </p>
                 )}
@@ -2442,12 +2442,12 @@ export default function ProductDetailsPage({ productKey }: { productKey: string 
                   }}
                 >
                   {productOutOfStock
-                    ? 'Sold out — currently unavailable'
+                    ? 'Sold out for now'
                     : selectedVariantOut
-                      ? `${selectedColor || 'This option'}${selectedSize ? ` / ${selectedSize}` : ''} is out of stock — pick another`
+                      ? `${selectedColor || 'This option'}${selectedSize ? ` / ${selectedSize}` : ''} is out of stock. Pick another`
                       : selectedVariant?.stock
-                        ? `Almost gone — only ${selectedVariant.stock} left`
-                        : 'Low stock — order soon'}
+                        ? `Almost gone: only ${selectedVariant.stock} left`
+                        : 'Low stock, order soon'}
                 </div>
               )}
 
