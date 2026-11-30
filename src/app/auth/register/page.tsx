@@ -10,6 +10,7 @@ import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import { Mail, Check, Eye, EyeOff, ArrowLeft } from 'lucide-react';
 import { api } from '@/lib/api';
 import { PhoneField } from '@/components/auth/PhoneField';
+import { composePhone, signupPhoneError } from '@/lib/phone';
 import { AddressAutocomplete } from '@/components/auth/AddressAutocomplete';
 import { OtpInputs } from '@/components/auth/OtpInputs';
 
@@ -47,8 +48,6 @@ function RegisterContent() {
 
   // Password Verification Checklist
   const hasMinLen = password.length >= 8;
-  const hasSymbol = /[^a-zA-Z0-9]/.test(password);
-  const hasNumber = /[0-9]/.test(password);
   const passwordsMatch = password && password === confirmPassword;
 
   // Rotating slide background (matches login)
@@ -144,6 +143,11 @@ function RegisterContent() {
       setError('Please fill in all personal details.');
       return;
     }
+    const phoneError = signupPhoneError(dialCode, phone);
+    if (phoneError) {
+      setError(phoneError);
+      return;
+    }
     setError('');
     setStep('password');
   };
@@ -151,7 +155,7 @@ function RegisterContent() {
   // Form Handler Step 3 (Password Staging)
   const handlePasswordSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!hasMinLen || !hasSymbol || !hasNumber || !passwordsMatch) {
+    if (!hasMinLen || !passwordsMatch) {
       setError('Password requirements not satisfied.');
       return;
     }
@@ -160,9 +164,9 @@ function RegisterContent() {
     api.post('/auth/register/customer', {
       full_name: fullName,
       email,
-      // Combine the selected country dial code with the local number
-      // (dropping any leading zero, e.g. +234 + 0801… → +234801…).
-      phone_number: `${dialCode}${phone.replace(/\D/g, '').replace(/^0+/, '')}`,
+      // The dial code plus the local number (leading 0 dropped); a number
+      // typed with + is used as it is.
+      phone_number: composePhone(dialCode, phone),
       password,
       dob,
     })
@@ -375,8 +379,6 @@ function RegisterContent() {
                 <div className="flex flex-col" style={{ gap: '10px', margin: '8px 0' }}>
                   {[
                     { met: hasMinLen, label: 'Password must contain at least 8 characters' },
-                    { met: hasSymbol, label: 'Password must contain a symbol or character' },
-                    { met: hasNumber, label: 'Password must contain a number' },
                     { met: passwordsMatch, label: 'Password must match' },
                   ].map((rule, i) => (
                     <div key={i} className="flex items-center" style={{ gap: '10px' }}>
@@ -388,7 +390,7 @@ function RegisterContent() {
                   ))}
                 </div>
 
-                <button type="submit" disabled={!hasMinLen || !hasSymbol || !hasNumber || !passwordsMatch} className="w-full flex items-center justify-center" style={{ padding: '15px', borderRadius: '12px', background: (!hasMinLen || !hasSymbol || !hasNumber || !passwordsMatch) ? '#D4C9C0' : 'var(--brand-fill)', color: 'var(--brand-fill-text)', border: 'none', fontSize: '13px', fontWeight: 700, letterSpacing: '0.06em', cursor: (!hasMinLen || !hasSymbol || !hasNumber || !passwordsMatch) ? 'not-allowed' : 'pointer', marginTop: '4px' }}>
+                <button type="submit" disabled={!hasMinLen || !passwordsMatch} className="w-full flex items-center justify-center" style={{ padding: '15px', borderRadius: '12px', background: (!hasMinLen || !passwordsMatch) ? '#D4C9C0' : 'var(--brand-fill)', color: 'var(--brand-fill-text)', border: 'none', fontSize: '13px', fontWeight: 700, letterSpacing: '0.06em', cursor: (!hasMinLen || !passwordsMatch) ? 'not-allowed' : 'pointer', marginTop: '4px' }}>
                   {isLoading ? <span className="animate-spin" style={{ width: '20px', height: '20px', borderRadius: '50%', border: '2px solid rgba(255,255,255,0.2)', borderTopColor: 'var(--brand-fill-text)', display: 'inline-block' }}></span> : 'SIGN UP'}
                 </button>
               </form>
@@ -817,8 +819,6 @@ function RegisterContent() {
                 <div className="flex flex-col" style={{ gap: '10px', margin: '8px 0' }}>
                   {[
                     { met: hasMinLen, label: 'Password must contain at least 8 characters' },
-                    { met: hasSymbol, label: 'Password must contain a symbol or character' },
-                    { met: hasNumber, label: 'Password must contain a number' },
                     { met: passwordsMatch, label: 'Passwords must match' },
                   ].map((rule, i) => (
                     <div key={i} className="flex items-center" style={{ gap: '10px' }}>
@@ -844,18 +844,18 @@ function RegisterContent() {
 
                 <button 
                   type="submit" 
-                  disabled={!hasMinLen || !hasSymbol || !hasNumber || !passwordsMatch}
+                  disabled={!hasMinLen || !passwordsMatch}
                   className="w-full flex items-center justify-center transition-all hover:opacity-90"
                   style={{
                     padding: '15px',
                     borderRadius: '12px',
-                    background: (!hasMinLen || !hasSymbol || !hasNumber || !passwordsMatch) ? '#D4C9C0' : 'var(--brand-fill)',
+                    background: (!hasMinLen || !passwordsMatch) ? '#D4C9C0' : 'var(--brand-fill)',
                     color: 'var(--brand-fill-text)',
                     border: 'none',
                     fontSize: '14px',
                     fontWeight: 700,
                     letterSpacing: '0.04em',
-                    cursor: (!hasMinLen || !hasSymbol || !hasNumber || !passwordsMatch) ? 'not-allowed' : 'pointer',
+                    cursor: (!hasMinLen || !passwordsMatch) ? 'not-allowed' : 'pointer',
                     marginTop: '4px',
                   }}
                 >
