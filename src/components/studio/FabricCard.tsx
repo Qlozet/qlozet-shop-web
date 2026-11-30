@@ -8,7 +8,7 @@ import { useCurrency } from '@/context/CurrencyContext';
 
 // ── Fabric descriptions ─────────────────────────────────────
 const FABRIC_DESC: Record<string, string> = {
-  f1: 'Vibrant African wax print cotton — bold patterns and rich colors. Durable, breathable, and perfect for statement pieces.',
+  f1: 'Vibrant African wax print cotton with bold patterns and rich colors. Durable, breathable, and perfect for statement pieces.',
   f2: 'Imported French lace with intricate floral patterns. Lightweight and luxurious, ideal for evening wear and special occasions.',
   f3: 'Hand-woven Aso-Oke from Yorubaland. A prestigious traditional fabric with rich texture, perfect for ceremonial outfits.',
   f4: 'Crisp, lightweight cotton poplin with a smooth finish. Versatile and comfortable for everyday and formal wear.',
@@ -103,7 +103,7 @@ export const FabricCard: React.FC<FabricCardProps> = ({
           info={{
             label: fabric.name,
             imageUrl: fabric.image,
-            description: FABRIC_DESC[fabric.id] || `${fabric.name} — a quality fabric for your bespoke garment.`,
+            description: FABRIC_DESC[fabric.id] || `${fabric.name}: a quality fabric for your bespoke garment.`,
             extraCost: fabric.extraCost,
             priceLine: fullPrice || undefined,
           }}

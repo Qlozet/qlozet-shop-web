@@ -259,7 +259,7 @@ const SizeGuideContent: React.FC<{
       {showHowTo && (
         <div className="animate-fade-in" style={{ padding: '0 16px 16px', borderTop: '1px solid var(--border-glass)' }}>
           <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: '14px 0 16px' }}>
-            Use a soft measuring tape over light clothing — snug, but never tight.
+            Use a soft measuring tape over light clothing. Snug, but never tight.
           </p>
 
           {/* Measurement Diagram */}
@@ -280,7 +280,7 @@ const SizeGuideContent: React.FC<{
               .filter((part) => hintFor(part))
               .map((part) => (
                 <p key={part} style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
-                  <b style={{ color: 'var(--text-primary)' }}>{labelFor(part)}</b> — {hintFor(part)}
+                  <b style={{ color: 'var(--text-primary)' }}>{labelFor(part)}</b>: {hintFor(part)}
                 </p>
               ))}
           </div>

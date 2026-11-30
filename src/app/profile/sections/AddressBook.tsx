@@ -320,7 +320,7 @@ export default function AddressBook({ activeSection, setActiveSection }: Address
           </h3>
           <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '16px' }}>
             {addresses.length > 0
-              ? `${addresses.length} saved address${addresses.length === 1 ? '' : 'es'} — your default is used at checkout.`
+              ? `${addresses.length} saved address${addresses.length === 1 ? '' : 'es'}. Your default is used at checkout.`
               : 'Save a delivery address to speed up checkout.'}
           </p>
           <button

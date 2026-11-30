@@ -33,7 +33,7 @@ export default function ContactSupportPage() {
   const submit = async () => {
     if (submitting) return;
     if (!description.trim()) {
-      setError('Tell us what happened — a sentence or two is enough.');
+      setError('Tell us what happened. A sentence or two is enough.');
       return;
     }
     setSubmitting(true);
@@ -127,7 +127,7 @@ export default function ContactSupportPage() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={6}
-              placeholder="Include your order reference if it's about an order — it helps us fix things faster."
+              placeholder="Include your order reference if it's about an order. It helps us fix things faster."
               style={{
                 width: '100%', padding: '14px 16px', borderRadius: '16px', resize: 'vertical',
                 border: '1px solid var(--border-glass)', background: 'var(--bg-base)',

@@ -233,7 +233,7 @@ export const ReferenceUploader: React.FC<ReferenceUploaderProps> = ({
           </div>
         ) : (
           <p style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px' }}>
-            Optional — describe any specific details the AI should focus on
+            Optional: describe any specific details the AI should focus on
           </p>
         )}
       </div>

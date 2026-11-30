@@ -196,7 +196,7 @@ export default function ReturnOrder({ setActiveSection, selectedOrder, selectedI
         <div className="flex flex-col" style={{ gap: '20px' }}>
           <div>
             <h4 style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-primary)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '8px' }}>Upload Photo Evidence</h4>
-            <p style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.6 }}>Photos of the issue help the vendor approve your return faster. Optional — up to 3 images.</p>
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.6 }}>Photos of the issue help the vendor approve your return faster. Optional, up to 3 images.</p>
           </div>
           <div style={cardStyle}>
             <div className="flex flex-col" style={{ padding: '20px', gap: '14px' }}>

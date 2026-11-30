@@ -259,7 +259,7 @@ export default function WalletSection({ activeSection, setActiveSection }: Walle
             border: 'none', cursor: price ? 'pointer' : 'not-allowed',
           }}
         >
-          {selected ? `Buy ${selected.name} — ₦${price.toLocaleString()}` : isPriceLoading ? 'Loading packs...' : 'Choose a pack'}
+          {selected ? `Buy ${selected.name} · ₦${price.toLocaleString()}` : isPriceLoading ? 'Loading packs...' : 'Choose a pack'}
         </button>
 
         <div className="flex items-center justify-center" style={{ gap: '6px' }}>
@@ -364,7 +364,7 @@ export default function WalletSection({ activeSection, setActiveSection }: Walle
           }}
         >
           {isPurchasing && <Loader2 size={16} className="animate-spin" />}
-          {isPurchasing ? 'Processing...' : `Confirm — ₦${price.toLocaleString()}`}
+          {isPurchasing ? 'Processing...' : `Confirm · ₦${price.toLocaleString()}`}
         </button>
       </div>
     );

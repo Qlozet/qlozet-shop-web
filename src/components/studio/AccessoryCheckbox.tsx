@@ -12,7 +12,7 @@ const ACCESSORY_DESC: Record<string, string> = {
   a2: 'A structured waist belt to cinch the silhouette and add definition to the outfit.',
   a3: 'Handcrafted embroidery patterns that bring intricate detail and cultural richness to the garment.',
   a4: 'Hand-sewn beadwork accents that add texture, color, and a premium artisanal feel.',
-  a5: 'Sparkling sequin detailing for evening and event wear — adds glamour and light-catching movement.',
+  a5: 'Sparkling sequin detailing for evening and event wear. Adds glamour and light-catching movement.',
   a6: 'Delicate lace trim along hems, necklines, or sleeves for a feminine and elegant finish.',
 };
 
@@ -98,7 +98,7 @@ export const AccessoryCheckbox: React.FC<AccessoryCheckboxProps> = ({
           info={{
             label: accessory.name,
             imageUrl: accessory.imageUrl,
-            description: accessory.description || ACCESSORY_DESC[accessory.id] || `${accessory.name} — a premium finishing detail for your bespoke garment.`,
+            description: accessory.description || ACCESSORY_DESC[accessory.id] || `${accessory.name}: a premium finishing detail for your bespoke garment.`,
             extraCost: accessory.extraCost,
           }}
           anchorRef={btnRef}

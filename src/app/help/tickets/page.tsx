@@ -258,7 +258,7 @@ function MyTicketsContent() {
         >
           <CheckCircle2 size={18} color="#059669" />
           <p style={{ fontSize: '13px', color: 'var(--text-primary)' }}>
-            Your message is with our support team — replies will appear here and in your notifications.
+            Your message is with our support team. Replies will appear here and in your notifications.
           </p>
         </div>
       )}

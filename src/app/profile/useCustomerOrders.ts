@@ -218,7 +218,7 @@ function itemChoices(item: ApiOrderItem): DesignChoice[] {
       out.push({
         kind: 'fabric',
         label: vendor ? `Fabric from ${vendor}` : 'Fabric',
-        name: yards ? `${name} — ${yards} yd` : name,
+        name: yards ? `${name}, ${yards} yd` : name,
         image: pickImg(applied.fabric?.images),
       });
     }
@@ -254,7 +254,7 @@ function tailorFabricChoice(item: ApiOrderItem): DesignChoice | null {
   return {
     kind: 'fabric',
     label: "Fabric from the tailor's shop",
-    name: yards ? `${name} — ${yards} yd` : name,
+    name: yards ? `${name}, ${yards} yd` : name,
     image: pickImg(product.fabric?.images),
   };
 }

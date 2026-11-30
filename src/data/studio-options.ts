@@ -348,7 +348,7 @@ export const ACCESSORIES: AccessoryOption[] = [
   {
     id: 'a5', name: 'Sequin Detail', emoji: '✨',
     appliesTo: ['top', 'full_body', 'two_piece'], genders: ['female'],
-    description: 'Sparkling sequin detailing for evening and event wear — adds glamour and light-catching movement.',
+    description: 'Sparkling sequin detailing for evening and event wear. Adds glamour and light-catching movement.',
   },
   {
     id: 'a6', name: 'Lace Trim', emoji: '🎀',
@@ -357,7 +357,7 @@ export const ACCESSORIES: AccessoryOption[] = [
   },
   {
     id: 'a9', name: 'Side Pockets', emoji: '🫙',
-    description: 'Discreet in-seam pockets — practical without breaking the garment’s line.',
+    description: 'Discreet in-seam pockets, practical without breaking the garment’s line.',
   },
 ];
 
