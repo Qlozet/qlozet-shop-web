@@ -12,6 +12,7 @@ import {
 } from '@/lib/api-types';
 import type { ApiProduct, CartSelections } from '@/lib/api-types';
 import { garmentKindOf, type GarmentKind } from '@/lib/garment-measurements';
+import { currentRef } from '@/lib/ref';
 
 // Definitions
 export interface User {
@@ -595,7 +596,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
    * account on first use, so one call covers both signing up and signing in.
    */
   const authenticateWithGoogle = async (idToken: string): Promise<{ user: User; isNewUser: boolean }> => {
-    const res = await api.post('/auth/google', { id_token: idToken });
+    const res = await api.post('/auth/google', { id_token: idToken, ref: currentRef() });
     const user = await completeSignIn(res.data.data);
     return { user, isNewUser: res.data?.data?.is_new_user === true };
   };

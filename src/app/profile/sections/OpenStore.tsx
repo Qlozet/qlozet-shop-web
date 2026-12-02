@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { CheckCircle2, Eye, EyeOff, Loader2, Store } from 'lucide-react';
 import { api } from '@/lib/api';
 import { cardStyle } from '../styles';
+import { currentRef } from '@/lib/ref';
 
 /**
  * Sell on Qlozet: open a store on this same account. The store gets its own
@@ -66,6 +67,7 @@ export default function OpenStore() {
       const res = await api.post('/auth/open-store', {
         business_name: name.trim(),
         ...(needsPassword ? { password } : {}),
+        ref: currentRef(),
       });
       const body = res.data ?? {};
       const data = body.data?.vendor_login_url ? body.data : body.data?.data ?? body;
