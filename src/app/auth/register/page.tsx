@@ -13,6 +13,7 @@ import { PhoneField } from '@/components/auth/PhoneField';
 import { composePhone, signupPhoneError } from '@/lib/phone';
 import { AddressAutocomplete } from '@/components/auth/AddressAutocomplete';
 import { OtpInputs } from '@/components/auth/OtpInputs';
+import { currentRef } from '@/lib/ref';
 
 type RegisterStep = 'email' | 'personal' | 'password' | 'otp';
 
@@ -169,6 +170,8 @@ function RegisterContent() {
       phone_number: composePhone(dialCode, phone),
       password,
       dob,
+      // The influencer link they came in on, if any (lib/ref.ts).
+      ref: currentRef(),
     })
       .then(() => {
         setIsLoading(false);

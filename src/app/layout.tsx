@@ -5,6 +5,7 @@ import { CurrencyProvider } from '@/context/CurrencyContext';
 import { ThemeProvider, THEME_INIT_SCRIPT } from '@/context/ThemeContext';
 import { CustomerShell } from '@/components/CustomerShell';
 import { AppToaster } from '@/components/AppToaster';
+import { RefCapture } from '@/components/RefCapture';
 import { SITE_URL } from '@/lib/share-meta';
 import './globals.css';
 
@@ -39,6 +40,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body style={{ background: 'var(--bg-app)', color: 'var(--text-primary)' }}>
+        <RefCapture />
         <ThemeProvider>
           <AppProvider>
             <CurrencyProvider>
