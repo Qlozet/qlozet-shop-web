@@ -419,9 +419,29 @@ export interface ApiVendorFeedResponse {
   vendors: ApiVendorFeedItem[];
 }
 
+/** A store behind the stylist's picks (backend ask-stores.ts). */
+export interface ApiStylistStore {
+  business_id: string;
+  business_name: string;
+  slug: string | null;
+  business_logo_url: string | null;
+  cover_image_url: string | null;
+  city: string | null;
+  state: string | null;
+  verified: boolean;
+  accepts_bespoke: boolean;
+  /** How many of the answer's products come from this store. */
+  picks: number;
+  product_ids: string[];
+  average_rating: number;
+  total_ratings: number;
+}
+
 export interface ApiAskResponse {
   reply: string;
   products: ApiProduct[];
+  /** The stores behind the picks, best pick's store first. Absent from older backends. */
+  stores?: ApiStylistStore[];
   tokensUsed: number;
   /** The saved thread this exchange belongs to; send it back to continue it. Null for signed-out callers. */
   conversation_id?: string | null;
@@ -446,6 +466,7 @@ export interface ApiAskConversation {
     content: string;
     at: string;
     products: ApiProduct[];
+    stores?: ApiStylistStore[];
   }[];
 }
 

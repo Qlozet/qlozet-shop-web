@@ -5,6 +5,7 @@ import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { ProductCard } from '@/components/ProductCard';
+import { StylistStores } from '@/components/StylistStores';
 import { useProducts } from '@/hooks/useProducts';
 import { useVendors } from '@/hooks/useVendors';
 import { getProductName, getProductImage, getProductPrice,
@@ -597,6 +598,8 @@ function SearchContent() {
               </div>
             </div>
           )}
+
+          {!aiLoading && <StylistStores stores={aiResponse?.stores} />}
 
           <div ref={chatEndRef} />
         </div>

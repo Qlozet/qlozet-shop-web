@@ -462,6 +462,7 @@ export function useAskFashion(): UseAskFashionReturn {
         ? {
             reply: lastReply.content,
             products: lastReply.products ?? [],
+            stores: lastReply.stores ?? [],
             tokensUsed: 0,
             conversation_id: conversation._id,
           }
