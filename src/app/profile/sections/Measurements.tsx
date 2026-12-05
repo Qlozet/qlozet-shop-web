@@ -716,8 +716,12 @@ export default function MeasurementsSection({ activeSection, setActiveSection }:
         <MeasurementHeaderCard />
 
         {/* Title + Unit */}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col" style={{ gap: '4px' }}>
           <span style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)' }}>New measurement</span>
+          {/* Tailors add their own room for the fit, so the numbers must be the body. */}
+          <span style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+            Enter your body measurements, not the size of a garment. Your tailor adds room for the fit.
+          </span>
         </div>
 
         {/* Unit selector */}
