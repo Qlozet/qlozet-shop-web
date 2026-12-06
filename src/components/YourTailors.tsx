@@ -64,7 +64,7 @@ function MakerCard({
     <div
       className="flex-shrink-0 flex flex-col"
       style={{
-        width: '232px',
+        width: '280px',
         gap: '12px',
         padding: '14px',
         borderRadius: '16px',
@@ -105,8 +105,10 @@ function MakerCard({
           <button
             onClick={onOrderAgain}
             disabled={busy}
-            className="flex-1 flex items-center justify-center transition-opacity hover:opacity-90 disabled:opacity-60"
+            className="flex items-center justify-center transition-opacity hover:opacity-90 disabled:opacity-60"
             style={{
+              flex: '3 1 0',
+              whiteSpace: 'nowrap',
               gap: '6px',
               padding: '9px 10px',
               borderRadius: '100px',
@@ -123,8 +125,10 @@ function MakerCard({
         ) : null}
         <Link
           href={href}
-          className="flex-1 flex items-center justify-center transition-opacity hover:opacity-80"
+          className="flex items-center justify-center transition-opacity hover:opacity-80"
           style={{
+            flex: '2 1 0',
+            whiteSpace: 'nowrap',
             padding: '9px 10px',
             borderRadius: '100px',
             border: '1px solid var(--border-glass)',
