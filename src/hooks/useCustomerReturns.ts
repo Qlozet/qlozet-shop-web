@@ -26,6 +26,16 @@ export interface CustomerReturn {
   vendor_rejection_reason?: string | null;
   createdAt?: string;
   refunded_at?: string | null;
+  sent_back_at?: string | null;
+  return_tracking_number?: string | null;
+  /** Delivery refunded with the items when the store got the order wrong. */
+  delivery_refund?: { parcel: number; sent_back: number };
+}
+
+/** Reasons where the store got it wrong, so delivery is refunded too
+ *  (backend returns/return-delivery.ts). */
+export function isStoreFaultReason(reason: string | undefined): boolean {
+  return reason === 'wrong_item' || reason === 'damaged' || reason === 'not_as_described';
 }
 
 /**
@@ -75,7 +85,7 @@ export function findReturnFor(
 
 export const RETURN_STATUS_LABELS: Record<string, string> = {
   requested: 'Return requested, awaiting vendor review',
-  vendor_approved: 'Return approved. Ship the items back',
+  vendor_approved: 'Return approved. Send the items back',
   vendor_rejected: 'Return rejected by the vendor',
   return_shipped: 'Return in transit to the vendor',
   received: 'Items received, refund processing',

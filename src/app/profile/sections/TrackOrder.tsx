@@ -8,6 +8,7 @@ import { cardStyle } from '../styles';
 import { ParcelTimeline } from './ParcelTimeline';
 import type { ActiveSection, Order } from '../types';
 import { useCustomerReturns, findReturnFor, RETURN_STATUS_LABELS, type CustomerReturn } from '@/hooks/useCustomerReturns';
+import { ReturnSentForm } from './ReturnSentForm';
 
 // ─── Step definitions ────────────────────────────────────
 const ORDER_STEPS = [
@@ -59,7 +60,7 @@ export default function TrackOrder({ activeSection, setActiveSection, selectedOr
   const order = selectedOrder;
 
   // Real return state from GET /returns/my (only fetched on the return view).
-  const { returns } = useCustomerReturns(isReturn);
+  const { returns, refetch: refetchReturns } = useCustomerReturns(isReturn);
   const ret: CustomerReturn | undefined = order
     ? findReturnFor(returns, order.orderNumber)
     : undefined;
@@ -162,6 +163,10 @@ export default function TrackOrder({ activeSection, setActiveSection, selectedOr
           </div>
         </div>
       </div>
+
+      {isReturn && ret?.status === 'vendor_approved' && (
+        <ReturnSentForm ret={ret} onSent={refetchReturns} />
+      )}
 
       {/* ─── Terminal-state banners ─── */}
       {rejected && (
