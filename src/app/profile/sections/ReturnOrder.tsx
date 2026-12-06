@@ -26,6 +26,14 @@ const REASON_MAP: Record<string, string> = {
   'The product was not delivered.': 'other',
 };
 
+// A damaged or wrong item decides the reason, so the store refunds the
+// delivery too (backend returns/return-delivery.ts). Without this the
+// condition answer never reached the backend.
+const CONDITION_REASON_MAP: Record<string, string> = {
+  'The product is defective or damaged.': 'damaged',
+  'Received the wrong product.': 'wrong_item',
+};
+
 // Honest 3-step wizard: reason → evidence → summary. Earlier versions had two
 // extra steps (return shipping method, payout preference) that the backend
 // neither accepts nor honours — a return always refunds to the original
@@ -62,7 +70,10 @@ export default function ReturnOrder({ setActiveSection, selectedOrder, selectedI
       return;
     }
     const primaryReason = returnReasons[0];
-    const reason = (primaryReason && REASON_MAP[primaryReason]) || 'other';
+    const reason =
+      CONDITION_REASON_MAP[returnCondition] ||
+      (primaryReason && REASON_MAP[primaryReason]) ||
+      'other';
     const description = [returnCondition, ...returnReasons].filter(Boolean).join(' | ');
 
     setSubmitting(true);
