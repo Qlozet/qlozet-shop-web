@@ -3,6 +3,15 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '@/lib/api';
 import { useApp } from '@/context/AppContext';
+import { openPaystackModal } from '@/lib/paystack';
+
+/** How a top-up ended. 'redirected': the page left for Flutterwave and
+ *  comes back to /payment/verify. 'pending': paid, but the provider hasn't
+ *  confirmed yet; the webhook credits it when it does. */
+export type TopUpOutcome = 'success' | 'cancelled' | 'failed' | 'pending' | 'redirected';
+
+/** Marks a top-up for /payment/verify, so it says "wallet" and links back. */
+export const PENDING_TOPUP_KEY = 'pending_wallet_topup';
 
 // ─── Backend types ────────────────────────────────────────────
 export interface WalletTransaction {
@@ -167,61 +176,85 @@ export function useWallet() {
     return null;
   }, []);
 
-  // ─── Fund wallet via Paystack (new tab) ─────────────────────
-  const fundWallet = useCallback(async (
-    amount: number,
-  ): Promise<{ success: boolean; authorization_url?: string; reference?: string }> => {
-    setIsFunding(true);
-    setError(null);
-    try {
-      const res = await api.post('/wallets/fund', { amount });
-      console.log('[Wallet] fund RAW response:', JSON.stringify(res?.data));
-
-      const authUrl = findKey(res?.data, 'authorization_url');
-      const reference = findKey(res?.data, 'reference');
-      console.log('[Wallet] fund parsed → authUrl:', authUrl, 'reference:', reference);
-
-      if (authUrl) {
-        window.open(authUrl, '_blank', 'noopener,noreferrer');
-        return { success: true, authorization_url: authUrl, reference };
-      }
-
-      throw new Error('No authorization URL in response');
-    } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || 'Failed to initialize payment';
-      console.error('[Wallet] fundWallet error:', msg);
-      setError(msg);
-      return { success: false };
-    } finally {
-      setIsFunding(false);
-    }
-  }, []);
-
-  // ─── Poll transaction status ────────────────────────────────
-  const pollTransaction = useCallback(async (
+  // ─── Confirm a top-up ───────────────────────────────────────
+  // Asks the backend to check the charge with the provider and credit the
+  // wallet (POST /webhook/verify, once-only with the webhook). Never waits on
+  // the webhook alone: on staging it goes to whatever URL the Paystack test
+  // dashboard has, and it can lag anywhere.
+  const confirmTopUp = useCallback(async (
     reference: string,
-    maxAttempts = 30,
+    maxAttempts = 10,
   ): Promise<'success' | 'failed' | 'pending'> => {
     for (let i = 0; i < maxAttempts; i++) {
-      await new Promise(resolve => setTimeout(resolve, 3000));
       try {
-        const res = await api.get(`/transactions/reference/${reference}`);
-        const data = res?.data?.data || res?.data;
-        console.log(`[Wallet] poll ${i + 1}:`, data?.status);
-
-        if (data?.status === 'success') {
+        const res = await api.post(`/webhook/verify/${reference}`);
+        const data = res?.data?.data ?? res?.data;
+        if (data?.success === true || data?.status === 'success') {
           await fetchAll(true);
           return 'success';
         }
-        if (data?.status === 'failed' || data?.status === 'reversed') {
-          return 'failed';
-        }
+        if (data?.status === 'failed' || data?.status === 'reversed') return 'failed';
       } catch {
-        // Network error — keep polling
+        // Settlement can lag a moment; try again.
       }
+      await new Promise((resolve) => setTimeout(resolve, 3000));
     }
     return 'pending';
   }, []);
+
+  // ─── Fund wallet ────────────────────────────────────────────
+  // Paystack: its popup on this page, then confirm. Flutterwave (the backup
+  // when Paystack is down) has no popup: the page goes there and comes back
+  // to /payment/verify, which confirms and links back to the wallet.
+  const fundWallet = useCallback(async (
+    amount: number,
+  ): Promise<{ status: TopUpOutcome; reference?: string }> => {
+    setIsFunding(true);
+    setError(null);
+    let reference: string | undefined;
+    let accessCode: string | undefined;
+    let authUrl: string | undefined;
+    try {
+      const res = await api.post('/wallets/fund', { amount });
+      reference = findKey(res?.data, 'reference');
+      accessCode = findKey(res?.data, 'access_code');
+      authUrl = findKey(res?.data, 'authorization_url');
+      if (!reference || (!accessCode && !authUrl)) throw new Error('Could not start the payment');
+    } catch (err: any) {
+      setError(err?.response?.data?.message || err?.message || 'Could not start the payment');
+      setIsFunding(false);
+      return { status: 'failed' };
+    }
+
+    if (!accessCode) {
+      sessionStorage.setItem(PENDING_TOPUP_KEY, '1');
+      window.location.assign(authUrl!);
+      return { status: 'redirected', reference };
+    }
+
+    const ref = reference;
+    const outcome = await new Promise<TopUpOutcome>((resolve) => {
+      openPaystackModal({
+        accessCode: accessCode!,
+        onSuccess: () => {
+          setIsFunding(false);
+          confirmTopUp(ref).then(resolve);
+        },
+        onClose: () => resolve('cancelled'),
+        onError: (message) => {
+          setError(message || 'Payment could not be completed');
+          resolve('failed');
+        },
+      }).then(() => setIsFunding(false));
+    });
+    setIsFunding(false);
+    if (outcome === 'pending') {
+      setError('Payment received. We’re still confirming it with the bank; your balance will update shortly.');
+    } else if (outcome === 'failed') {
+      setError((e) => e ?? 'The payment didn’t go through. Try again or use another card.');
+    }
+    return { status: outcome, reference };
+  }, [confirmTopUp]);
 
   // ─── Buy a token pack from wallet balance ───────────────────
   // The server prices the pack and adds its bonus; we only name it.
@@ -257,7 +290,7 @@ export function useWallet() {
     silentRefresh,
     getTokenPrice,
     fundWallet,
-    pollTransaction,
+    confirmTopUp,
     purchaseTokens,
   };
 }

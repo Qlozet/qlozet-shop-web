@@ -60,7 +60,6 @@ export default function WalletSection({ activeSection, setActiveSection }: Walle
     isPurchasing,
     refresh,
     fundWallet,
-    pollTransaction,
     purchaseTokens,
   } = useWallet();
 
@@ -475,19 +474,15 @@ export default function WalletSection({ activeSection, setActiveSection }: Walle
               const amount = parseFloat(fundAmount);
               if (!amount || amount < 100) return;
               setFundedAmount(amount);
+              // Paystack opens over this page; the wallet is confirmed as
+              // soon as it reports the payment (see useWallet.fundWallet).
+              setIsPolling(true);
               const result = await fundWallet(amount);
-              if (result.success && result.reference) {
-                setFundReference(result.reference);
-                // Start polling in background
-                setIsPolling(true);
-                const status = await pollTransaction(result.reference);
-                setIsPolling(false);
-                if (status === 'success') {
-                  setActiveSection('fund-wallet-success');
-                }
-              }
+              setIsPolling(false);
+              if (result.reference) setFundReference(result.reference);
+              if (result.status === 'success') setActiveSection('fund-wallet-success');
             }}
-            disabled={isFunding || !fundAmount || parseFloat(fundAmount) < 100}
+            disabled={isFunding || isPolling || !fundAmount || parseFloat(fundAmount) < 100}
             className="w-full transition-all hover:opacity-90 active:scale-[0.98]"
             style={{
               marginTop: '16px', padding: '16px', borderRadius: '12px',
@@ -503,7 +498,7 @@ export default function WalletSection({ activeSection, setActiveSection }: Walle
 
           {isPolling && (
             <p style={{ fontSize: '11px', color: 'var(--text-muted)', textAlign: 'center', marginTop: '12px', lineHeight: 1.5 }}>
-              Complete the payment in the new tab. This page will update automatically.
+              Finish paying in the Paystack window. Your balance updates as soon as it’s confirmed.
             </p>
           )}
 

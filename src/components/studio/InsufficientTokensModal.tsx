@@ -28,7 +28,7 @@ export const InsufficientTokensModal: React.FC<InsufficientTokensModalProps> = (
   purpose = 'generate a design',
   actionLabel = 'Generate Now',
 }) => {
-  const { walletBalance, purchaseTokens, fundWallet, pollTransaction, silentRefresh } = useWallet();
+  const { walletBalance, purchaseTokens, fundWallet, silentRefresh } = useWallet();
   const { packs: allPacks, loading: loadingPrice } = useTokenPacks(isOpen);
 
   const deficit = Math.max(0, cost - balance);
@@ -75,8 +75,9 @@ export const InsufficientTokensModal: React.FC<InsufficientTokensModalProps> = (
       setStep('funding');
       const fundAmount = priceNGN - walletBalance + 100; // small buffer
       const result = await fundWallet(fundAmount);
-      if (result.success && result.reference) {
-        const status = await pollTransaction(result.reference, 20);
+      if (result.status === 'redirected') return; // back via /payment/verify
+      {
+        const status = result.status;
         if (status === 'success') {
           // Now purchase tokens
           setStep('purchasing');
@@ -88,13 +89,15 @@ export const InsufficientTokensModal: React.FC<InsufficientTokensModalProps> = (
             setError('Token purchase failed after funding.');
             setStep('confirm');
           }
+        } else if (status === 'cancelled') {
+          setStep('confirm');
+        } else if (status === 'pending') {
+          setError('Payment received. We’re still confirming it; buy the tokens again in a minute.');
+          setStep('confirm');
         } else {
           setError('Wallet funding did not complete. Please try again.');
           setStep('confirm');
         }
-      } else {
-        setError('Could not initiate wallet funding.');
-        setStep('confirm');
       }
     }
   };

@@ -7,6 +7,7 @@ import { Check, X, Loader2 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { api } from '@/lib/api';
 import { useApp } from '@/context/AppContext';
+import { PENDING_TOPUP_KEY } from '@/hooks/useWallet';
 
 // ═══════════════════════════════════════════════════════════════
 //  Single payment confirmation page.
@@ -50,12 +51,16 @@ function PaymentVerifyInner() {
   const [claimReservationId, setClaimReservationId] = useState<string | null>(null);
   // A bespoke deposit or balance (stashed before redirect): not a cart checkout.
   const [bespokePayment, setBespokePayment] = useState<string | null>(null);
+  // A wallet top-up that went out to Flutterwave (Paystack ones stay on the
+  // wallet page in its popup): not a cart checkout either.
+  const [walletTopUp, setWalletTopUp] = useState(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
       setReservationId(sessionStorage.getItem('pending_reservation_id'));
       setClaimReservationId(sessionStorage.getItem('pending_claim_reservation_id'));
       setBespokePayment(sessionStorage.getItem('pending_bespoke_payment'));
+      setWalletTopUp(sessionStorage.getItem(PENDING_TOPUP_KEY) === '1');
     }
   }, []);
 
@@ -115,9 +120,10 @@ function PaymentVerifyInner() {
     sessionStorage.removeItem('pending_reservation_id');
     sessionStorage.removeItem('pending_claim_reservation_id');
     sessionStorage.removeItem('pending_bespoke_payment');
+    sessionStorage.removeItem(PENDING_TOPUP_KEY);
     // Only a CART checkout clears the cart — reservation fees, guest fabric
     // claims and bespoke payments are standalone and must not wipe a cart.
-    if (!reservationId && !claimReservationId && !bespokePayment) {
+    if (!reservationId && !claimReservationId && !bespokePayment && !walletTopUp) {
       clearCart();
       sessionStorage.removeItem('qlozet_checkout_preview');
     }
@@ -127,7 +133,7 @@ function PaymentVerifyInner() {
       origin: { y: 0.55 },
       colors: [BROWN, '#8A5A2B', '#D4AF37', GOOD, '#FFFFFF'],
     });
-  }, [status, reservationId, claimReservationId, bespokePayment, clearCart]);
+  }, [status, reservationId, claimReservationId, bespokePayment, walletTopUp, clearCart]);
 
   return (
     <div
@@ -196,7 +202,9 @@ function PaymentVerifyInner() {
             </Badge>
             <Heading>Payment confirmed</Heading>
             <Body>
-              {reservationId
+              {walletTopUp
+                ? 'Your wallet has been topped up.'
+                : reservationId
                 ? 'Your fabric reservation is active. Share the link with your guests.'
                 : claimReservationId
                   ? 'Your fabric is claimed! Your yards are secured under this event.'
@@ -208,7 +216,9 @@ function PaymentVerifyInner() {
             </Body>
             {reference && <Ref value={reference} />}
             <Actions>
-              {reservationId ? (
+              {walletTopUp ? (
+                <PrimaryLink href="/profile?tab=wallet">Back to wallet</PrimaryLink>
+              ) : reservationId ? (
                 <PrimaryLink href={`/reserve/${reservationId}`}>View reservation</PrimaryLink>
               ) : claimReservationId ? (
                 <PrimaryLink href={`/reserve/${claimReservationId}`}>Back to reservation</PrimaryLink>

@@ -209,7 +209,6 @@ export default function CheckoutPage() {
     walletBalance,
     isLoading: walletLoading,
     fundWallet,
-    pollTransaction,
     silentRefresh,
   } = useWallet();
   const [topUp, setTopUp] = useState<'idle' | 'opening' | 'waiting' | 'pending'>('idle');
@@ -376,21 +375,21 @@ export default function CheckoutPage() {
     });
   };
 
-  // Top up exactly what is missing (Paystack, new tab), then pay from the
-  // wallet once the money lands. ₦100 is the smallest top-up the wallet takes.
+  // Top up exactly what is missing (Paystack popup on this page), then pay
+  // from the wallet once it's confirmed. ₦100 is the smallest top-up the
+  // wallet takes.
   const handleTopUpAndPay = async () => {
     setPayError('');
-    setTopUp('opening');
+    setTopUp('waiting');
     const res = await fundWallet(Math.max(walletShortfall, 100));
-    if (!res.success || !res.reference) {
+    const outcome = res.status;
+    if (outcome === 'redirected') return; // Flutterwave: back via /payment/verify
+    if (outcome === 'cancelled') {
       setTopUp('idle');
-      setPayError('Could not open the payment page to top up your wallet. Please try again, or pay by card.');
       return;
     }
-    setTopUp('waiting');
-    const outcome = await pollTransaction(res.reference);
     if (outcome === 'success') {
-      // pollTransaction has already refreshed the balance.
+      // fundWallet has already refreshed the balance.
       setTopUp('idle');
       setPaymentMethod('wallet');
       await handleBuyNow('wallet');
@@ -749,9 +748,9 @@ export default function CheckoutPage() {
               >
                 <p style={{ fontSize: '12px', color: 'var(--text-primary)', margin: 0, lineHeight: 1.5 }}>
                   {topUp === 'waiting'
-                    ? 'Complete the payment in the new tab. Your order is placed from your wallet as soon as it goes through.'
+                    ? 'Finish paying in the Paystack window. Your order is placed from your wallet as soon as the payment is confirmed.'
                     : topUp === 'pending'
-                      ? 'Still waiting for your payment. Once it goes through, check again and choose Pay with Wallet.'
+                      ? 'Payment received, we’re still confirming it. In a minute, tap Check again and choose Pay with Wallet.'
                       : `Your wallet is ${fmtMoney(walletShortfall)} short for this order. Top it up and pay in one go, or pay by card.`}
                 </p>
                 {topUp === 'pending' && (
