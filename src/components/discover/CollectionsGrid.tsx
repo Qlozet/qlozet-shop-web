@@ -16,7 +16,9 @@ interface CollectionsGridProps {
  * out as a horizontal scroll row. Each card links to /collections/{slug}.
  */
 export function CollectionsGrid({ collections, loading }: CollectionsGridProps) {
-  if (!loading && (!collections || collections.length === 0)) return null;
+  // Real collections only: no placeholder cards while loading, nothing when
+  // there are none.
+  if (loading || !collections || collections.length === 0) return null;
 
   return (
     <div className="flex flex-col" style={{ gap: '16px' }}>

@@ -6,8 +6,7 @@ import { ChevronRight, Store } from 'lucide-react';
 import { GenderToggle } from '@/components/GenderToggle';
 import { useApp } from '@/context/AppContext';
 import { useTheme } from '@/context/ThemeContext';
-import { HERO_BANNERS, BROWSE_CATEGORIES } from '@/data/taxonomy';
-import { DiscoverHeroBanners } from '@/components/discover/DiscoverHeroBanners';
+import { BROWSE_CATEGORIES } from '@/data/taxonomy';
 import { BrowseCategoriesGrid } from '@/components/discover/BrowseCategoriesGrid';
 import { VendorShowcaseCarousel } from '@/components/discover/VendorShowcaseCarousel';
 import { DealCarousel } from '@/components/discover/DealCarousel';
@@ -209,13 +208,9 @@ export default function DiscoverPage() {
         Discover
       </h1>
 
-      {/* Platform collections (admin-curated) in the hero-banner style. Falls
-          back to the static banners only while there are no collections yet. */}
-      {collectionsLoading || platformCollections.length > 0 ? (
-        <CollectionsGrid title="Collections" collections={platformCollections} loading={collectionsLoading} />
-      ) : (
-        <DiscoverHeroBanners banners={HERO_BANNERS} />
-      )}
+      {/* Platform collections (admin-curated) in the hero-banner style.
+          Nothing at all when there are none. */}
+      <CollectionsGrid title="Collections" collections={platformCollections} loading={collectionsLoading} />
 
       {/* Categories & Collections — show skeletons while loading */}
       {isLoading ? (
