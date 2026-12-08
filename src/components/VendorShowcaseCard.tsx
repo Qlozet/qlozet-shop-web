@@ -8,7 +8,8 @@ import { storeHref } from '@/lib/store-link';
 import { Tag } from 'lucide-react';
 import type { ApiBusinessPublic } from '@/lib/api-types';
 import type { ApiProduct } from '@/lib/api-types';
-import { getProductImage, getProductName } from '@/lib/api-types';
+import { getProductImage, getProductName, getProductPrice, getPriceUnit } from '@/lib/api-types';
+import { useCurrency } from '@/context/CurrencyContext';
 import { StockBadge, soldOutImageStyle } from '@/components/StockBadge';
 
 interface VendorShowcaseCardProps {
@@ -295,6 +296,7 @@ export const VendorShowcaseCard: React.FC<VendorShowcaseCardProps> = ({
                   <div className="w-full h-full bg-[#E8E0D8]" />
                 )}
                 <StockBadge state={product.availability?.state} size="sm" />
+                <ShowcasePriceTag product={product} />
               </Link>
             );
           })
@@ -325,3 +327,41 @@ export const VendorShowcaseCard: React.FC<VendorShowcaseCardProps> = ({
     </div>
   );
 };
+
+/**
+ * The product's price on its showcase tile, as the app shows it: a small
+ * dark frosted tag, top left (below a Low stock / Sold out badge when one
+ * shows). Same price as the product page: sale price, plus the default
+ * styles on a custom outfit, per yard or piece on fabric.
+ */
+function ShowcasePriceTag({ product }: { product: ApiProduct }) {
+  const { fmt } = useCurrency();
+  const price = getProductPrice(product);
+  if (!(price > 0)) return null;
+  const state = product.availability?.state;
+  const belowBadge = state === 'low_stock' || state === 'out_of_stock';
+  return (
+    <span
+      style={{
+        position: 'absolute',
+        top: belowBadge ? '26px' : '8px',
+        left: '8px',
+        zIndex: 2,
+        padding: '3px 7px',
+        borderRadius: '6px',
+        background: 'rgba(0,0,0,0.45)',
+        backdropFilter: 'blur(8px)',
+        WebkitBackdropFilter: 'blur(8px)',
+        color: '#FFFFFF',
+        fontSize: '11px',
+        fontWeight: 800,
+        lineHeight: 1.3,
+        pointerEvents: 'none',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {fmt(price)}
+      {getPriceUnit(product) ?? ''}
+    </span>
+  );
+}

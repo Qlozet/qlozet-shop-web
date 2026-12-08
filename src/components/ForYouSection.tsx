@@ -3,8 +3,9 @@
 import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Store } from 'lucide-react';
 import type { RecentItem } from '@/context/AppContext';
+import { isStoreHref } from '@/lib/store-link';
 
 interface ForYouSectionProps {
   recentlyViewed: RecentItem[];
@@ -115,26 +116,40 @@ export function ForYouSection({ recentlyViewed, heroImage }: ForYouSectionProps)
               alignContent: 'start',
             }}
           >
-            {recentGrid.map((item, idx) => (
-              <Link
-                key={`${item.id}-${idx}`}
-                href={item.href}
-                className="relative overflow-hidden transition-all hover:opacity-85 active:scale-95"
-                style={{
-                  borderRadius: '10px',
-                  aspectRatio: '1 / 1',
-                  background: 'var(--bg-surface-elevated)',
-                }}
-              >
-                <Image
-                  src={item.image}
-                  alt=""
-                  fill
-                  className="object-cover object-center"
-                  sizes="72px"
-                />
-              </Link>
-            ))}
+            {recentGrid.map((item, idx) => {
+              // A store's logo, not a product photo: a white tile and a
+              // small shop badge, as in the app, so it reads as a store.
+              const store = isStoreHref(item.href);
+              return (
+                <Link
+                  key={`${item.id}-${idx}`}
+                  href={item.href}
+                  aria-label={store ? 'Store you visited' : undefined}
+                  className="relative overflow-hidden transition-all hover:opacity-85 active:scale-95"
+                  style={{
+                    borderRadius: '10px',
+                    aspectRatio: '1 / 1',
+                    background: store ? '#FFFFFF' : 'var(--bg-surface-elevated)',
+                  }}
+                >
+                  <Image
+                    src={item.image}
+                    alt=""
+                    fill
+                    className="object-cover object-center"
+                    sizes="72px"
+                  />
+                  {store && (
+                    <span
+                      className="absolute flex items-center justify-center"
+                      style={{ left: '5px', bottom: '5px', width: '22px', height: '22px', borderRadius: '50%', background: 'rgba(0,0,0,0.6)' }}
+                    >
+                      <Store size={13} color="#FFFFFF" />
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
           </div>
 
           {/* View All footer — the full recently-viewed list, not the catalog */}
