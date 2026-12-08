@@ -411,6 +411,9 @@ function FitFeedbackCard({ order, refetch }: { order: Order; refetch: () => void
   const [comment, setComment] = useState('');
   const [issues, setIssues] = useState<Partial<Record<FitArea, FitProblem>>>({});
   const [openArea, setOpenArea] = useState<FitArea | null>(null);
+  // Keep the issues as fit notes the next tailor sees (on by default; the
+  // customer can untick it, and remove notes later under Measurements).
+  const [remember, setRemember] = useState(true);
   const [sending, setSending] = useState(false);
   const picked = Object.entries(issues).map(([area, problem]) => ({ area: area as FitArea, problem: problem as FitProblem }));
 
@@ -453,10 +456,15 @@ function FitFeedbackCard({ order, refetch }: { order: Order; refetch: () => void
       const res = await api.post(`/orders/${order.orderNumber}/fit-feedback`, {
         fit,
         comment: comment.trim() || undefined,
-        ...(sentIssues.length ? { issues: sentIssues } : {}),
+        ...(sentIssues.length ? { issues: sentIssues, save_fit_notes: remember } : {}),
       });
       setGiven(res.data?.data ?? { fit, comment: comment.trim() || null, issues: sentIssues });
-      toast.success('Thanks for the fit feedback!');
+      const saved = res.data?.data?.fit_notes_saved;
+      toast.success(
+        saved?.set_name
+          ? `Thanks. Your next tailor will see this with your ${saved.set_name} measurements.`
+          : 'Thanks for the fit feedback!',
+      );
       refetch();
     } catch (err) {
       toast.error(apiErrMsg(err, 'Could not save your feedback. Please try again.'));
@@ -524,6 +532,18 @@ function FitFeedbackCard({ order, refetch }: { order: Order; refetch: () => void
             </div>
           )}
         </div>
+      )}
+      {fit && fit !== 'perfect' && picked.length > 0 && (
+        <label className="flex items-start" style={{ gap: '8px', cursor: 'pointer' }}>
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)}
+            style={{ marginTop: '2px', accentColor: 'var(--brand-fill)', width: 15, height: 15, flexShrink: 0 }} />
+          <span style={{ fontSize: '12px', color: INK, lineHeight: 1.5 }}>
+            <b>Remember this for my next tailor</b>
+            <span style={{ display: 'block', color: MUTE }}>
+              They see it with your measurements, which stay as they are. You can remove it any time under Measurements.
+            </span>
+          </span>
+        </label>
       )}
       {fit && fit !== 'perfect' && (
         <textarea

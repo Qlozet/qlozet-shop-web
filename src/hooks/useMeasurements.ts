@@ -10,6 +10,7 @@ import type {
   TailoringMeasurement,
   TailoringMeta,
   TailoringTier,
+  FitNote,
 } from '@/app/profile/types';
 import { EMPTY_MEASUREMENTS, tailoringLabel } from '@/app/profile/types';
 
@@ -34,6 +35,7 @@ interface BackendMeasurementSet {
   measurements: Record<string, number>;
   inputs?: Record<string, unknown> | null;
   tailoring_meta?: TailoringMeta | null;
+  fit_notes?: FitNote[];
 }
 
 // ─── Gradio DataFrame label → MeasurementValues key mapping ───
@@ -203,6 +205,7 @@ function mapToProfile(set: BackendMeasurementSet, index: number): MeasurementPro
     tailoring: Object.keys(tailoring).length ? tailoring : undefined,
     tailoringMeta: set.tailoring_meta ?? undefined,
     inputs: set.inputs ?? undefined,
+    fitNotes: set.fit_notes?.length ? set.fit_notes : undefined,
   };
 }
 
@@ -436,6 +439,24 @@ export function useMeasurements() {
     }
   }, []);
 
+  // ─── Remove one fit note from a set ─────────────────────────
+  const removeFitNote = useCallback(async (name: string, area: string): Promise<FitNote[] | null> => {
+    try {
+      const res = await api.delete(
+        `/measurements/users/sets/${encodeURIComponent(name)}/fit-notes/${encodeURIComponent(area)}`,
+      );
+      const body = res?.data?.data ?? res?.data ?? {};
+      const left: FitNote[] = Array.isArray(body?.fit_notes) ? body.fit_notes : [];
+      setProfiles(prev => prev.map(p => (p.name === name ? { ...p, fitNotes: left.length ? left : undefined } : p)));
+      return left;
+    } catch (err) {
+      console.error('[Measurements] removeFitNote error:', err);
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      setError(msg || 'Failed to remove the note');
+      return null;
+    }
+  }, []);
+
   // ─── Set a profile as default/active ────────────────────────
   const setDefault = useCallback(async (name: string): Promise<boolean> => {
     // Optimistic update
@@ -468,5 +489,6 @@ export function useMeasurements() {
     updateMeasurement,
     deleteProfile,
     setDefault,
+    removeFitNote,
   };
 }

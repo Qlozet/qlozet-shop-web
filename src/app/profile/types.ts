@@ -176,6 +176,17 @@ export interface MeasurementProfile {
   tailoringMeta?: TailoringMeta;
   /** Prediction inputs (height/weight_kg/gender/variant…) for audit. */
   inputs?: Record<string, unknown>;
+  /** How earlier pieces made to this set fit; every tailor sees them. */
+  fitNotes?: FitNote[];
+}
+
+/** One area an earlier piece was off (backend common/utils/fit-notes.ts). */
+export interface FitNote {
+  area: string;
+  problem: string;
+  garment?: string | null;
+  order_reference?: string | null;
+  created_at?: string | null;
 }
 
 export type ProductType = 'custom' | 'ready-to-wear' | 'fabric' | 'accessories' | 'bespoke';

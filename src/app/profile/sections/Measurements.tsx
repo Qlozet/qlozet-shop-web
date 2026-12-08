@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Ruler, ChevronRight, ChevronDown, Plus, Minus, Trash2, Sparkles, ArrowRight, Loader2, AlertCircle, Camera } from 'lucide-react';
+import { ArrowLeft, Ruler, ChevronRight, ChevronDown, Plus, Minus, Trash2, Sparkles, ArrowRight, Loader2, AlertCircle, Camera, Shirt, X } from 'lucide-react';
+import { describeFitIssue } from '@/lib/fit-feedback';
 import { api } from '@/lib/api';
 import { cardStyle } from '../styles';
 import type { ActiveSection, MeasurementProfile, MeasurementValues, TailoringMeta, TailoringTier } from '../types';
@@ -53,6 +54,7 @@ export default function MeasurementsSection({ activeSection, setActiveSection }:
     updateMeasurement,
     deleteProfile,
     setDefault,
+    removeFitNote,
   } = useMeasurements();
 
   const [selectedProfile, setSelectedProfile] = useState<MeasurementProfile | null>(null);
@@ -1188,6 +1190,48 @@ export default function MeasurementsSection({ activeSection, setActiveSection }:
             </>
           );
         })()}
+
+        {/* Fit notes: what the customer said about earlier pieces */}
+        {!isEditing && (profile.fitNotes?.length ?? 0) > 0 && (
+          <>
+            <div className="flex flex-col" style={{ gap: '4px' }}>
+              <span className="flex items-center" style={{ gap: '8px', fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                <Shirt size={15} /> Notes for your tailor
+              </span>
+              <span style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+                From your fit check-ins. Every tailor who makes something to these measurements sees them, so the next piece fits better. Your numbers above stay as they are.
+              </span>
+            </div>
+            <div style={cardStyle}>
+              <div className="flex flex-col">
+                {profile.fitNotes!.map((note) => (
+                  <div key={note.area} className="flex items-center justify-between" style={{ padding: '14px 20px', borderBottom: '1px solid var(--border-glass)', gap: '12px' }}>
+                    <div className="flex flex-col" style={{ gap: '2px' }}>
+                      <span style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--text-primary)' }}>{describeFitIssue(note)}</span>
+                      {note.created_at && (
+                        <span style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                          From your order{note.order_reference ? ` ${note.order_reference}` : ''}, {new Date(note.created_at).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Remove the note: ${describeFitIssue(note)}`}
+                      onClick={async () => {
+                        const left = await removeFitNote(profile.name, note.area);
+                        if (left) setSelectedProfile({ ...profile, fitNotes: left.length ? left : undefined });
+                      }}
+                      className="flex items-center justify-center shrink-0 transition-all hover:opacity-80 active:scale-95"
+                      style={{ width: '32px', height: '32px', borderRadius: '8px', border: '1px solid var(--border-glass)', background: 'none', cursor: 'pointer' }}
+                    >
+                      <X size={14} color="var(--text-muted)" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
 
         {/* Save edits */}
         {isEditing && (
