@@ -464,8 +464,26 @@ export function useCustomization({
     setReferenceImages((prev) => prev.filter((_, i) => i !== index));
   }, []);
 
-  const handleGenerate = useCallback(async () => {
-    if (isGenerating || mode !== 'studio') return;
+  // One click, one charge. isGenerating is React state, so it only turns true
+  // on the next render: a second click before then (while the token check is
+  // still out) used to start and pay for a second image. The ref is set on
+  // the click itself and every paid action (generate, refine, back view)
+  // goes through it.
+  const busyRef = useRef(false);
+  const once = useCallback(async (work: () => Promise<void>) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setIsGenerating(true);
+    try {
+      await work();
+    } finally {
+      busyRef.current = false;
+      setIsGenerating(false);
+    }
+  }, []);
+
+  const runGenerate = useCallback(async () => {
+    if (mode !== 'studio') return;
     lastRefine.current = null;
 
     setGenerationError(null);
@@ -751,7 +769,7 @@ export function useCustomization({
       setIsGenerating(false);
     }
   }, [
-    isGenerating, mode, designGender, clothingType, userPrompt,
+    mode, designGender, clothingType, userPrompt,
     garment, withTrousers, hasBottomPiece,
     selectedSilhouette, selectedNeckline, selectedSleeve, selectedCollar,
     selectedSkirt, selectedTrouser, selectedFullBody,
@@ -762,12 +780,11 @@ export function useCustomization({
 
   // Product-mode preview via the edit-garment image API. The caller (product
   // page / customize panel) builds the payload from the product + selections.
-  const generateProductPreview = useCallback(async (
+  const runProductPreview = useCallback(async (
     payload: EditGarmentPayload,
     // Where the result goes; by default it becomes a new version.
     onImage?: (url: string) => void,
   ) => {
-    if (isGenerating) return;
     setGenerationError(null);
 
     if (!payload.base_image_url) {
@@ -828,7 +845,14 @@ export function useCustomization({
     } finally {
       setIsGenerating(false);
     }
-  }, [isGenerating, editTokenCost]);
+  }, [editTokenCost]);
+
+  const handleGenerate = useCallback(() => once(runGenerate), [once, runGenerate]);
+  const generateProductPreview = useCallback(
+    (payload: EditGarmentPayload, onImage?: (url: string) => void) =>
+      once(() => runProductPreview(payload, onImage)),
+    [once, runProductPreview],
+  );
 
   const currentImage = generatedImages[activeImageIndex] ?? null;
   const currentBack = currentImage ? backViews[currentImage] : undefined;
