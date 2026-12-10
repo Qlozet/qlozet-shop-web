@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Image from 'next/image';
-import { Plus, Palette, ImageIcon, Ruler } from 'lucide-react';
+import { Plus, Palette, Camera, Ruler } from 'lucide-react';
 import { ACCESSORIES } from '@/data/studio-options';
 import { ToolbarTooltip } from './ToolbarTooltip';
 import { type CustomizationState } from '@/hooks/useCustomization';
@@ -185,7 +185,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({ customization 
           onClick={() => setExpandedSection('reference')}
           className={`group flex items-center justify-center transition-all active:scale-95 shadow-sm border ${expandedSection === 'reference' ? 'border-[var(--brand-fill)]' : 'border-[var(--border-glass)]'} hover:bg-[var(--bg-surface-elevated)] relative`}
           style={{ width: '64px', height: '64px', borderRadius: '50%', cursor: 'pointer', alignSelf: 'center', background: 'var(--bg-base)' }}
-          title="Reference"
+          title="Photo & Notes"
         >
           {referenceImages.length === 1 ? (
             /* Single image — fill the entire circle */
@@ -231,9 +231,9 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({ customization 
               </div>
             </div>
           ) : (
-            <ImageIcon size={26} color="var(--text-secondary)" strokeWidth={1.5} />
+            <Camera size={26} color="var(--text-secondary)" strokeWidth={1.5} />
           )}
-          <ToolbarTooltip label="Reference" />
+          <ToolbarTooltip label="Photo & Notes" />
         </button>
 
         {/* 5. Fit/Ruler */}

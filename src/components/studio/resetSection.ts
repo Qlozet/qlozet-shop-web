@@ -17,6 +17,7 @@ export function resetCurrentSection(customization: CustomizationState) {
       customization.setSelectedSkirt(null);
       customization.setSelectedTrouser(null);
       customization.setSelectedFullBody(null);
+      customization.setPhotoFound([]);
       toast('Style selections cleared');
       break;
     case 'fabric':

@@ -14,7 +14,7 @@ import { DesktopConfigPanel } from '@/components/studio/DesktopConfigPanel';
 import { SaveDesignModal } from '@/components/studio/SaveDesignModal';
 import { UnsavedDesignDialog } from '@/components/studio/UnsavedDesignDialog';
 import { useLeaveGuard } from '@/lib/leave-guard';
-import { Upload, Loader2, Sparkles, X, Camera } from 'lucide-react';
+import { Loader2, Sparkles, X, Camera } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { pollJobStatus } from '@/lib/pollJobStatus';
@@ -591,22 +591,29 @@ function StudioContent() {
       const result = await analyzeOnce(url);
       const matched = result?.matched_styles || {};
       const detected: string[] = [];
-      if (matched.neckline?.style_name) {
-        customization.setSelectedNeckline(matched.neckline.style_id || matched.neckline.style_name);
-        detected.push(matched.neckline.style_name);
+      // The backend keys matches by style category (matchMetadataToStyles):
+      // whole-garment styles come as full_body, plus skirt and trouser.
+      // 'silhouette' is the older key. Bodice, hemline and back have no
+      // studio slot yet.
+      const apply: [string, (id: string | null) => void][] = [
+        ['full_body', customization.setSelectedFullBody],
+        ['silhouette', customization.setSelectedSilhouette],
+        ['neckline', customization.setSelectedNeckline],
+        ['sleeve', customization.setSelectedSleeve],
+        ['collar', customization.setSelectedCollar],
+        ['skirt', customization.setSelectedSkirt],
+        ['trouser', customization.setSelectedTrouser],
+      ];
+      const twoPiece = customization.clothingType === 'two_piece';
+      for (const [key, set] of apply) {
+        const m = matched[key];
+        if (!m?.style_name) continue;
+        // A set's bottom is a skirt or trousers, not both (as when tapped).
+        if (key === 'trouser' && twoPiece && matched.skirt?.style_name) continue;
+        set(m.style_id || m.style_name);
+        detected.push(m.style_name);
       }
-      if (matched.sleeve?.style_name) {
-        customization.setSelectedSleeve(matched.sleeve.style_id || matched.sleeve.style_name);
-        detected.push(matched.sleeve.style_name);
-      }
-      if (matched.silhouette?.style_name) {
-        customization.setSelectedSilhouette(matched.silhouette.style_id || matched.silhouette.style_name);
-        detected.push(matched.silhouette.style_name);
-      }
-      if (matched.collar?.style_name) {
-        customization.setSelectedCollar(matched.collar.style_id || matched.collar.style_name);
-        detected.push(matched.collar.style_name);
-      }
+      const styleNames = [...detected];
       if (result?.suggested_prompt) customization.setUserPrompt(result.suggested_prompt);
       // The fabrics in the photo: shown as "From your photo" in Fabric.
       const fromPhoto = photoFabricsFrom(result);
@@ -617,6 +624,19 @@ function StudioContent() {
       }
       setDetectedStyles(detected);
       setAnalyzeStatus(null);
+      // Open where the result can be checked: Style with a "From your photo"
+      // card when styles were picked, else Photo & Notes with the description.
+      customization.setPhotoFound(styleNames);
+      if (styleNames.length > 0) {
+        customization.setExpandedSection('styles');
+      } else {
+        customization.setExpandedSection('reference');
+        toast.info(
+          result?.suggested_prompt
+            ? "We couldn't match styles in your photo. Its description is under Photo & Notes."
+            : "We couldn't match styles in your photo. Pick them yourself, or describe what you want.",
+        );
+      }
       // Show what was found briefly, then get out of the way.
       setTimeout(() => setShowRefOverlay(false), detected.length > 0 ? 2500 : 0);
     } catch (err: any) {
@@ -712,6 +732,12 @@ function StudioContent() {
     addPhotosRef.current = addReferencePhotos;
     addUrlRef.current = addPhotoFromUrl;
   });
+  // Photo & Notes' "choose one" goes through the same path.
+  const { setPhotoUploadHandler } = customization;
+  useEffect(() => {
+    setPhotoUploadHandler((files) => void addPhotosRef.current(files));
+    return () => setPhotoUploadHandler(null);
+  }, [setPhotoUploadHandler]);
   useEffect(() => {
     if (!inVisibleLayout) return;
     let depth = 0;
@@ -1050,7 +1076,7 @@ function StudioContent() {
                       </>
                     ) : (
                       <>
-                        <Upload size={32} color="var(--text-muted)" style={{ marginBottom: '12px' }} />
+                        <Camera size={32} color="var(--text-muted)" style={{ marginBottom: '12px' }} />
                         <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', textAlign: 'center' }}>
                           Drop your reference photo here or{' '}
                           <span style={{ color: 'var(--brand-brown)', textDecoration: 'underline' }}>browse</span>

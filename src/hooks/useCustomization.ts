@@ -153,6 +153,14 @@ export interface CustomizationState {
   removeReference: (index: number) => void;
   handleFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
   fileInputRef: React.RefObject<HTMLInputElement | null>;
+  /**
+   * Set by the studio page: photos picked under Photo & Notes go through the
+   * page's one photo path (upload, read, pick styles), like a drop or paste.
+   */
+  setPhotoUploadHandler: (handler: ((files: File[]) => void) | null) => void;
+  /** Style names the last photo reading picked; shown on Style until dismissed. */
+  photoFound: string[];
+  setPhotoFound: (names: string[]) => void;
   isUploading: boolean;
   uploadStatus: string | null;
   uploadError: string | null;
@@ -344,6 +352,11 @@ export function useCustomization({
   const [isMakingBack, setIsMakingBack] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const photoUploadRef = useRef<((files: File[]) => void) | null>(null);
+  const setPhotoUploadHandler = useCallback((handler: ((files: File[]) => void) | null) => {
+    photoUploadRef.current = handler;
+  }, []);
+  const [photoFound, setPhotoFound] = useState<string[]>([]);
 
   // ── Live token balance from API ──────────────────────────────
   const [tokenBalance, setTokenBalance] = useState(user?.tokenBalance ?? 0);
@@ -397,6 +410,15 @@ export function useCustomization({
   const handleFileUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
+
+    // In the studio, hand the photos to the page's photo path so they pick
+    // styles the same way a drop, paste or the start overlay does.
+    if (photoUploadRef.current) {
+      const picked = Array.from(files);
+      e.target.value = '';
+      photoUploadRef.current(picked);
+      return;
+    }
 
     const fileArray = Array.from(files);
 
@@ -1090,7 +1112,8 @@ export function useCustomization({
     selectedLength, setSelectedLength, lengthApplies,
     measurementSetName, setMeasurementSetName,
     referenceImages, setReferenceImages, removeReference,
-    handleFileUpload, fileInputRef,
+    handleFileUpload, fileInputRef, setPhotoUploadHandler,
+    photoFound, setPhotoFound,
     isUploading, uploadStatus, uploadError,
     userPrompt, setUserPrompt, suggestedPrompt, isAnalyzing,
     expandedSection, setExpandedSection, toggleSection,

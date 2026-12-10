@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useCallback } from 'react';
-import { Upload, X, Loader2, MessageSquare, Sparkles } from 'lucide-react';
+import { Camera, X, Loader2, MessageSquare, Sparkles } from 'lucide-react';
 
 interface ReferenceUploaderProps {
   referenceImages: string[];
@@ -83,14 +83,14 @@ export const ReferenceUploader: React.FC<ReferenceUploaderProps> = ({
           </>
         ) : (
           <>
-            <Upload size={28} color={atLimit ? 'var(--text-muted)' : 'var(--text-muted)'} style={{ marginBottom: '10px' }} />
+            <Camera size={28} color="var(--text-muted)" style={{ marginBottom: '10px' }} />
             <p style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', textAlign: 'center' }}>
               {atLimit ? (
                 'Maximum 3 reference images reached'
               ) : (
                 <>
-                  Drag or drop your images here or{' '}
-                  <span style={{ color: 'var(--brand-brown)', textDecoration: 'underline' }}>choose a file</span>
+                  Drop or paste a photo here, or{' '}
+                  <span style={{ color: 'var(--brand-brown)', textDecoration: 'underline' }}>choose one</span>
                 </>
               )}
             </p>

@@ -8,6 +8,7 @@ import { StudioFabricPanel } from './StudioFabricPanel';
 import { AccessoriesPanel } from './AccessoriesPanel';
 import { FitPanel } from './FitPanel';
 import { ReferencePanel } from './ReferencePanel';
+import { PhotoFoundCard } from './PhotoFoundCard';
 import { garmentKindOf } from '@/lib/garment-measurements';
 
 // ═══════════════════════════════════════════════════════════════
@@ -28,6 +29,13 @@ export const SectionContent: React.FC<SectionContentProps> = ({ customization, p
 
   if (expandedSection === 'styles') {
     return (
+      <>
+      {customization.photoFound.length > 0 && (
+        <PhotoFoundCard
+          names={customization.photoFound}
+          onDismiss={() => customization.setPhotoFound([])}
+        />
+      )}
       <StylesPanel
         selectedSilhouette={customization.selectedSilhouette}
         onSelectSilhouette={(id) => customization.setSelectedSilhouette(id)}
@@ -60,6 +68,7 @@ export const SectionContent: React.FC<SectionContentProps> = ({ customization, p
             : undefined
         }
       />
+      </>
     );
   }
 
