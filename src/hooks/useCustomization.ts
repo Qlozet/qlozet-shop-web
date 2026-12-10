@@ -199,6 +199,8 @@ export interface CustomizationState {
   editTokenCost: number; // real edit_garment_token_price from platform settings
   /** Real outfit_generation_token_price from platform settings (admin-set). */
   generationCost: number;
+  /** analyze_reference_token_price: what reading a reference photo costs. */
+  analyzeCost: number;
   /**
    * The versions to save or send to tailors, oldest first with the one on
    * screen LAST. Save and quote requests reverse this list, so the chosen
@@ -349,6 +351,9 @@ export function useCustomization({
   const [editTokenCost, setEditTokenCost] = useState(45);
   // Shown on the Generate button; the admin can change it, so never hard-code.
   const [generationCost, setGenerationCost] = useState(GENERATION_COST);
+  // Reading a reference photo (admin-set; 0 = free). Shown when a photo is
+  // dragged over the studio, so a drop never charges by surprise.
+  const [analyzeCost, setAnalyzeCost] = useState(10);
 
   useEffect(() => {
     api.get('/token/balance').then((res) => {
@@ -360,6 +365,8 @@ export function useCustomization({
       if (typeof c === 'number' && c > 0) setEditTokenCost(c);
       const g = res.data?.data?.outfit_generation_token_price ?? res.data?.outfit_generation_token_price;
       if (typeof g === 'number' && g > 0) setGenerationCost(g);
+      const a = res.data?.data?.analyze_reference_token_price ?? res.data?.analyze_reference_token_price;
+      if (typeof a === 'number' && a >= 0) setAnalyzeCost(a);
     }).catch(() => {});
   }, []);
 
@@ -1106,6 +1113,7 @@ export function useCustomization({
     ),
     editTokenCost,
     generationCost,
+    analyzeCost,
     refineCurrent,
     isRefining,
     retryLast: () => {

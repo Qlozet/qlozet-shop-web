@@ -14,10 +14,11 @@ import { DesktopConfigPanel } from '@/components/studio/DesktopConfigPanel';
 import { SaveDesignModal } from '@/components/studio/SaveDesignModal';
 import { UnsavedDesignDialog } from '@/components/studio/UnsavedDesignDialog';
 import { useLeaveGuard } from '@/lib/leave-guard';
-import { Upload, Loader2, Sparkles, X } from 'lucide-react';
+import { Upload, Loader2, Sparkles, X, Camera } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { pollJobStatus } from '@/lib/pollJobStatus';
+import { MAX_REFERENCES, droppedImageUrl, imageFilesFrom, isPhotoDrag, planReferenceAdds } from '@/lib/studio-drop';
 import { makeShareCard } from '@/lib/shareCard';
 import { useBespokeDesigns, extraFabricsPayload, type CreateDesignPayload } from '@/hooks/useBespokeDesigns';
 import { rememberFabrics, toFabricOption } from '@/hooks/useFabricLibrary';
@@ -629,31 +630,159 @@ function StudioContent() {
     }
   }, [customization]);
 
-  const handleReferenceUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setIsAnalyzing(true);
-    setAnalyzeStatus('Uploading your photo…');
-    setAnalyzeError(null);
-    let url: string | null = null;
-    try {
-      url = await uploadToCloudinary(file);
-    } catch {
-      url = null;
+  // Photos from the picker, a drop or a paste: add them as references (3 at
+  // most) and read the first, showing progress in the reference overlay.
+  const addReferencePhotos = useCallback(async (files: File[]) => {
+    const photos = imageFilesFrom(files);
+    if (photos.length === 0) {
+      toast.error('Only photos can be added.');
+      return;
     }
-    if (!url) {
+    if (isAnalyzing) {
+      toast.info('Still reading your last photo. Add the next one when it is done.');
+      return;
+    }
+    const { take, skipped } = planReferenceAdds(photos, customization.referenceImages.length);
+    if (take.length === 0) {
+      toast.error(`A design holds up to ${MAX_REFERENCES} photos. Remove one under Photo & Notes first.`);
+      return;
+    }
+
+    setShowRefOverlay(true);
+    setDetectedStyles([]);
+    setIsAnalyzing(true);
+    setAnalyzeStatus(take.length > 1 ? `Uploading ${take.length} photos…` : 'Uploading your photo…');
+    setAnalyzeError(null);
+    const urls: string[] = [];
+    for (const file of take) {
+      try {
+        const url = await uploadToCloudinary(file);
+        if (url) urls.push(url);
+      } catch {
+        // counted below
+      }
+    }
+    if (urls.length === 0) {
       setIsAnalyzing(false);
       setAnalyzeError("We couldn't upload that photo. Check your connection and try again.");
       return;
     }
-    // Keep the photo as a design reference however the reading goes — it
+    // Keep the photos as design references however the reading goes — they
     // must show up in Photo & Notes and travel with the design.
-    if (!customization.referenceImages.includes(url)) {
-      customization.setReferenceImages([...customization.referenceImages, url].slice(0, 3));
+    const next = [...customization.referenceImages];
+    for (const url of urls) if (!next.includes(url)) next.push(url);
+    customization.setReferenceImages(next.slice(0, MAX_REFERENCES));
+    if (skipped > 0) {
+      toast.info(`${skipped} photo${skipped > 1 ? 's' : ''} not added: a design holds up to ${MAX_REFERENCES}.`);
     }
-    await analyzeReference(url);
-  }, [customization, uploadToCloudinary, analyzeReference]);
+    // Only the first is read, so one drop never charges more than once.
+    await analyzeReference(urls[0]);
+  }, [customization, uploadToCloudinary, analyzeReference, isAnalyzing]);
+
+  const handleReferenceUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length === 0) return;
+    await addReferencePhotos(files.slice(0, 1));
+  }, [addReferencePhotos]);
+
+  // An image dragged from another site arrives as its address. Fetch it; most
+  // sites allow that, some don't, and then the customer saves it first.
+  const addPhotoFromUrl = useCallback(async (url: string) => {
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      if (!res.ok || !blob.type.startsWith('image/')) throw new Error('not an image');
+      const ext = blob.type.split('/')[1]?.split('+')[0] || 'jpg';
+      await addReferencePhotos([new File([blob], `photo.${ext}`, { type: blob.type })]);
+    } catch {
+      setShowRefOverlay(true);
+      setAnalyzeError("We couldn't take that image straight from the other site. Save it to your device first, then drop it here.");
+    }
+  }, [addReferencePhotos]);
+
+  // ─── Drop or paste a photo anywhere on the studio ─────────────
+  // Without this, a dropped file makes the browser open it, leaving the
+  // studio and any unsaved design. Only the visible studio listens (the page
+  // is mounted twice, once per layout).
+  const [photoDragOver, setPhotoDragOver] = useState(false);
+  const addPhotosRef = useRef(addReferencePhotos);
+  const addUrlRef = useRef(addPhotoFromUrl);
+  useEffect(() => {
+    addPhotosRef.current = addReferencePhotos;
+    addUrlRef.current = addPhotoFromUrl;
+  });
+  useEffect(() => {
+    if (!inVisibleLayout) return;
+    let depth = 0;
+    // Images and links on the page itself are draggable; those aren't photos
+    // being brought in.
+    let fromPage = false;
+    const onStart = () => { fromPage = true; };
+    const onEnd = () => { fromPage = false; };
+    const wanted = (e: DragEvent) => !fromPage && isPhotoDrag(e.dataTransfer?.types);
+    const onEnter = (e: DragEvent) => {
+      if (!wanted(e)) return;
+      e.preventDefault();
+      depth += 1;
+      setPhotoDragOver(true);
+    };
+    const onOver = (e: DragEvent) => {
+      if (!wanted(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    };
+    const onLeave = (e: DragEvent) => {
+      if (!wanted(e)) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) setPhotoDragOver(false);
+    };
+    const onDrop = (e: DragEvent) => {
+      if (!wanted(e)) return;
+      e.preventDefault();
+      depth = 0;
+      setPhotoDragOver(false);
+      const dt = e.dataTransfer;
+      if (!dt) return;
+      const files = imageFilesFrom(dt.files);
+      if (files.length > 0) {
+        void addPhotosRef.current(files);
+        return;
+      }
+      if (dt.files.length > 0) {
+        toast.error('Only photos can be added.');
+        return;
+      }
+      const url = droppedImageUrl((type) => dt.getData(type));
+      if (url) void addUrlRef.current(url);
+      else toast.error('Only photos can be added.');
+    };
+    // A copied image or a screenshot, pasted with Ctrl+V / Cmd+V. Text pastes
+    // are left alone.
+    const onPaste = (e: ClipboardEvent) => {
+      const files = imageFilesFrom(e.clipboardData?.files);
+      if (files.length === 0) return;
+      e.preventDefault();
+      void addPhotosRef.current(files);
+    };
+    window.addEventListener('dragstart', onStart);
+    window.addEventListener('dragend', onEnd);
+    window.addEventListener('dragenter', onEnter);
+    window.addEventListener('dragover', onOver);
+    window.addEventListener('dragleave', onLeave);
+    window.addEventListener('drop', onDrop);
+    window.addEventListener('paste', onPaste);
+    return () => {
+      window.removeEventListener('dragstart', onStart);
+      window.removeEventListener('dragend', onEnd);
+      window.removeEventListener('dragenter', onEnter);
+      window.removeEventListener('dragover', onOver);
+      window.removeEventListener('dragleave', onLeave);
+      window.removeEventListener('drop', onDrop);
+      window.removeEventListener('paste', onPaste);
+      setPhotoDragOver(false);
+    };
+  }, [inVisibleLayout]);
 
   // Photo from the start screen: add it and read it as the studio opens.
   useEffect(() => {
@@ -814,6 +943,38 @@ function StudioContent() {
             Sign In
           </Link>
         </div>
+      )}
+
+      {/* ─── Photo being dragged over the studio ─── */}
+      {/* pointer-events:none so it never steals the drag events it reports. */}
+      {photoDragOver && inVisibleLayout && typeof document !== 'undefined' && createPortal(
+        <div
+          className="fixed inset-0 z-[110] flex items-center justify-center pointer-events-none"
+          style={{ background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(3px)', padding: '24px' }}
+        >
+          <div
+            className="flex flex-col items-center text-center"
+            style={{
+              maxWidth: '420px', width: '100%', padding: '40px 28px', borderRadius: '24px',
+              border: '2px dashed var(--brand-fill)', background: 'var(--bg-base)', gap: '10px',
+            }}
+          >
+            <Camera size={36} color="var(--brand-brown)" />
+            <p style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)' }}>
+              {customization.referenceImages.length >= MAX_REFERENCES
+                ? 'This design already has 3 photos'
+                : 'Drop your photo to read its styles'}
+            </p>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+              {customization.referenceImages.length >= MAX_REFERENCES
+                ? 'Remove one under Photo & Notes, then drop this one.'
+                : customization.analyzeCost > 0
+                  ? `Reading it uses ${customization.analyzeCost} tokens.`
+                  : 'Reading it is free.'}
+            </p>
+          </div>
+        </div>,
+        document.body,
       )}
 
       {/* ─── Reference Upload Overlay ─── */}
