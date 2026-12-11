@@ -9,6 +9,8 @@ import React, {
   useState,
 } from 'react';
 import { api } from '@/lib/api';
+import { useApp } from '@/context/AppContext';
+import { guessCurrency, isDisplayCurrency, type DisplayCurrency } from '@/lib/display-currency';
 
 // ─── Display currency (multi-currency plan, Phase 2) ─────────────
 // Customers can browse prices in their own currency. This is DISPLAY-side
@@ -18,7 +20,7 @@ import { api } from '@/lib/api';
 // why fmt() is centralised here: the charge switch later is a context change,
 // not another sweep of the UI.
 
-export type DisplayCurrency = 'NGN' | 'USD';
+export type { DisplayCurrency };
 
 const SUPPORTED: { code: DisplayCurrency; label: string; symbol: string }[] = [
   { code: 'NGN', label: 'Nigeria · ₦ NGN', symbol: '₦' },
@@ -49,20 +51,61 @@ const CurrencyContext = createContext<CurrencyContextValue>({
 });
 
 export function CurrencyProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useApp();
   const [currency, setCurrencyState] = useState<DisplayCurrency>('NGN');
   const [rate, setRate] = useState<number | null>(1);
+  // The shopper picked it (here, in the app, or saved on their account),
+  // rather than our guess from their country.
+  const [chosen, setChosen] = useState(false);
 
-  // Restore the saved choice.
+  // Restore the choice saved in this browser; with none, guess from the
+  // visitor's country (Vercel's, via /geo). The guess is not saved.
   useEffect(() => {
+    let cancelled = false;
+    let saved: string | null = null;
     try {
-      const saved = localStorage.getItem(STORAGE_KEY) as DisplayCurrency | null;
-      if (saved && SUPPORTED.some((s) => s.code === saved)) {
-        setCurrencyState(saved);
-      }
+      saved = localStorage.getItem(STORAGE_KEY);
     } catch {
       /* ignore */
     }
+    if (isDisplayCurrency(saved)) {
+      setCurrencyState(saved);
+      setChosen(true);
+      return;
+    }
+    fetch('/geo')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body) => {
+        if (!cancelled && body) setCurrencyState(guessCurrency(body.country));
+      })
+      .catch(() => {
+        /* stays naira */
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  // The account's choice (made here or in the app) wins once signed in; a
+  // choice made in this browser while signed out goes up when it has none.
+  const accountChoice = user?.displayCurrency ?? null;
+  const userId = user?.id ?? null;
+  useEffect(() => {
+    if (!userId) return;
+    if (isDisplayCurrency(accountChoice)) {
+      setCurrencyState(accountChoice);
+      setChosen(true);
+      try {
+        localStorage.setItem(STORAGE_KEY, accountChoice);
+      } catch {
+        /* ignore */
+      }
+    } else if (chosen) {
+      api.patch('/users/me/profile', { display_currency: currency }).catch(() => {});
+    }
+    // Only when the signed-in account (or its saved choice) changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, accountChoice]);
 
   // Fetch the NGN→X rate whenever a non-NGN currency is active.
   useEffect(() => {
@@ -94,14 +137,20 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
     };
   }, [currency]);
 
-  const setCurrency = useCallback((c: DisplayCurrency) => {
-    setCurrencyState(c);
-    try {
-      localStorage.setItem(STORAGE_KEY, c);
-    } catch {
-      /* ignore */
-    }
-  }, []);
+  const setCurrency = useCallback(
+    (c: DisplayCurrency) => {
+      setCurrencyState(c);
+      setChosen(true);
+      try {
+        localStorage.setItem(STORAGE_KEY, c);
+      } catch {
+        /* ignore */
+      }
+      // Saved on the account too, so the app shows the same.
+      if (userId) api.patch('/users/me/profile', { display_currency: c }).catch(() => {});
+    },
+    [userId],
+  );
 
   const fmt = useCallback(
     (amountNgn: number) => {

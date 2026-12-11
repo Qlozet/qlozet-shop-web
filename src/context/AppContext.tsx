@@ -24,6 +24,8 @@ export interface User {
   address: string;
   dob: string;
   tokenBalance: number;
+  /** The currency they chose to see prices in (CurrencyContext); null until they choose. */
+  displayCurrency?: 'NGN' | 'USD' | null;
 }
 
 export interface CartItem {
@@ -337,6 +339,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             address: userProfile.address || '',
             dob: userProfile.dob || '',
             tokenBalance: userProfile.tokenBalance ?? 0,
+            displayCurrency: userProfile.display_currency ?? null,
           };
           setUser(mappedUser);
           localStorage.setItem('qlozet_user', JSON.stringify(mappedUser));
@@ -566,6 +569,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       address: userProfile.address || '',
       dob: userProfile.dob || '',
       tokenBalance: userProfile.tokenBalance ?? 0,
+      displayCurrency: userProfile.display_currency ?? null,
     };
 
     setUser(mappedUser);
