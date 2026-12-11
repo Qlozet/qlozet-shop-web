@@ -213,6 +213,13 @@ export interface ApiProduct {
   discount_percentage?: number;
   /** Made-to-order clothing: what the default styles add to base_price. */
   default_styles_price?: number;
+  /**
+   * Set by the server on card lists: what the product page opens at (first
+   * colour, its first size, default styles, discount as checkout applies it).
+   */
+  listing_price?: number;
+  /** The same before any discount (struck through when higher). */
+  listing_price_before_discount?: number;
   scheduled_activation_date?: string;
   seo?: Record<string, unknown>;
   metafields?: Record<string, unknown>;
@@ -635,8 +642,21 @@ export function getCraftPrice(p: ApiProduct): number {
   return p.base_price;
 }
 
-/** Get the display price: discounted (or base) price + default styles. */
+/** A server listing price, when this product came with one. */
+function serverListingPrice(p: ApiProduct): { now: number; before: number } | null {
+  const now = Number(p.listing_price);
+  if (p.listing_price == null || !Number.isFinite(now)) return null;
+  const before = Number(p.listing_price_before_discount);
+  return { now, before: Number.isFinite(before) && before > 0 ? before : now };
+}
+
+/**
+ * The card price: what the product page opens at. The server's listing
+ * price when sent; otherwise discounted (or base) price + default styles.
+ */
 export function getProductPrice(p: ApiProduct): number {
+  const listed = serverListingPrice(p);
+  if (listed) return listed.now;
   return getCraftPrice(p) + getDefaultStylesPrice(p);
 }
 
@@ -652,11 +672,15 @@ export function getPriceUnit(p: ApiProduct): string | undefined {
 
 /** Get the original price (before discount). Returns base_price. */
 export function getProductOriginalPrice(p: ApiProduct): number {
+  const listed = serverListingPrice(p);
+  if (listed) return listed.before;
   return p.base_price + getDefaultStylesPrice(p);
 }
 
 /** Check if product has an active discount */
 export function hasDiscount(p: ApiProduct): boolean {
+  const listed = serverListingPrice(p);
+  if (listed) return listed.before > listed.now;
   return (
     p.discounted_price != null &&
     p.discounted_price > 0 &&
