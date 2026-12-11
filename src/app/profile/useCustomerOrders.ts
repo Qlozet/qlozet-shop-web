@@ -386,7 +386,10 @@ export function mapApiOrder(o: ApiCustomerOrder): Order {
     orderNumber: o.reference || `#${o._id.slice(-8).toUpperCase()}`,
     date: formatDate(o.createdAt),
     total: o.total ?? 0,
-    status: mapStatus(o.status),
+    // A paid order still at 'pending' (paying and moving it on are two
+    // saves) is with the store, so it reads as Processing. Unpaid checkouts
+    // never reach this list (the backend leaves them out).
+    status: o.status === 'pending' && o.payment_status === 'paid' ? 'Processing' : mapStatus(o.status),
     images:
       o.type === 'bespoke' && designImages.length
         ? designImages.slice(0, 3)
