@@ -20,6 +20,11 @@ export interface WalletTransaction {
   amount: number;
   type: 'fund' | 'credit' | 'debit' | 'refund';
   status: 'pending' | 'success' | 'failed' | 'reversed';
+  /**
+   * What to call it (backend transaction-visibility.ts): a card payment still
+   * going through is 'processing'; abandoned ones are left out of the list.
+   */
+  display_status?: string;
   description: string;
   currency: string;
   channel: string;

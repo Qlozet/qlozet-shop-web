@@ -663,7 +663,14 @@ export default function WalletSection({ activeSection, setActiveSection }: Walle
                           </div>
                           <div className="flex flex-col" style={{ gap: '2px' }}>
                             <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>{tx.description || tx.type}</span>
-                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{dateStr} · {timeStr}</span>
+                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                              {dateStr} · {timeStr}
+                              {tx.status === 'pending' && (
+                                <span style={{ color: '#B45309', fontWeight: 600 }}>
+                                  {' · '}{tx.display_status === 'on_the_way' ? 'On its way to your bank' : 'Processing'}
+                                </span>
+                              )}
+                            </span>
                           </div>
                         </div>
                         <div className="flex items-center flex-shrink-0" style={{ gap: '8px' }}>
