@@ -7,6 +7,7 @@ import { FIT_OPTIONS, LENGTH_OPTIONS } from '@/data/studio-options';
 import { FitOptionCard } from './FitOptionCard';
 import { api } from '@/lib/api';
 import { useMeasurements } from '@/hooks/useMeasurements';
+import { QuickFitSheet } from '@/components/QuickFit';
 import { useApp } from '@/context/AppContext';
 import {
   GARMENT_LABELS,
@@ -66,6 +67,8 @@ export const FitPanel: React.FC<FitPanelProps> = ({
   const router = useRouter();
   const { user } = useApp();
   const { profiles, isLoading, fetchProfiles } = useMeasurements();
+  // No sets yet: a quick estimate right here instead of leaving the page.
+  const [quickFitOpen, setQuickFitOpen] = useState(false);
 
   // The set the garment is sewn to: the chosen one, else the active one.
   const profile = resolveProfile(profiles, measurementSetName);
@@ -296,7 +299,10 @@ export const FitPanel: React.FC<FitPanelProps> = ({
         type="button"
         className="w-full flex items-center justify-between transition-all hover:bg-[var(--bg-surface-elevated)]"
         style={{ padding: '14px', borderRadius: '14px', border: '1.5px solid var(--border-glass)', background: 'transparent', cursor: 'pointer', textAlign: 'left' }}
-        onClick={() => router.push(!user ? '/auth/login' : profiles.length ? MY_MEASUREMENTS_HREF : ADD_MEASUREMENTS_HREF)}
+        onClick={() => {
+          if (user && !profiles.length) setQuickFitOpen(true);
+          else router.push(!user ? '/auth/login' : profiles.length ? MY_MEASUREMENTS_HREF : ADD_MEASUREMENTS_HREF);
+        }}
       >
         <span>
           <span style={{ display: 'block', fontSize: '12px', fontWeight: 800, color: 'var(--text-primary)' }}>
@@ -307,11 +313,12 @@ export const FitPanel: React.FC<FitPanelProps> = ({
               ? 'To use your saved measurements'
               : profiles.length
                 ? 'Add or edit sets, type them or read them from a photo'
-                : 'Type them, read them from a photo, or estimate from height and weight'}
+                : 'A quick estimate from your height and weight, or other ways'}
           </span>
         </span>
         <ChevronRight size={16} color="var(--text-muted)" />
       </button>
+      <QuickFitSheet open={quickFitOpen} onClose={() => setQuickFitOpen(false)} onSaved={() => void fetchProfiles()} />
     </div>
   );
 };

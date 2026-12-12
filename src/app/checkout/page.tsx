@@ -22,6 +22,7 @@ import {
   resolveProfile,
 } from '@/lib/usable-measurements';
 import { missingMeasurementsMessage } from '@/lib/garment-measurements';
+import { QuickFitSheet } from '@/components/QuickFit';
 import { openPaystackModal } from '@/lib/paystack';
 import type { CheckoutPreviewResponse } from '@/lib/api-types';
 import {
@@ -168,7 +169,9 @@ export default function CheckoutPage() {
   // measurements. Custom lines are the ones with a known made-to-measure
   // garment, a set, or tailoring choices (styles / embedded fabric) —
   // ready-to-wear carries none of these.
-  const { profiles: measureProfiles, isLoading: measuresLoading, error: measuresError } = useMeasurements();
+  const { profiles: measureProfiles, isLoading: measuresLoading, error: measuresError, fetchProfiles: refetchMeasures } = useMeasurements();
+  // No measurements at all: a quick estimate here, so nobody leaves checkout.
+  const [quickFitOpen, setQuickFitOpen] = useState(false);
   const customLines = cart.filter((i) => {
     const sel = i.selections ?? {};
     return (
@@ -837,6 +840,11 @@ export default function CheckoutPage() {
           {(needsMeasurements || isNoMeasurementsError(payError || checkout.error)) && (
             <a
               href={showGapNotice ? MY_MEASUREMENTS_HREF : ADD_MEASUREMENTS_HREF}
+              onClick={(e) => {
+                if (showGapNotice) return;
+                e.preventDefault();
+                setQuickFitOpen(true);
+              }}
               className="flex items-start gap-2"
               style={{ padding: '12px 14px', borderRadius: '12px', background: '#FEF3C7', border: '1px solid #FDE68A', color: '#92400E', fontSize: '12px', lineHeight: 1.5, textDecoration: 'none', marginBottom: '12px' }}
             >
@@ -862,6 +870,19 @@ export default function CheckoutPage() {
               )}
             </a>
           )}
+          <QuickFitSheet
+            open={quickFitOpen}
+            onClose={() => setQuickFitOpen(false)}
+            onSaved={() => {
+              setPayError('');
+              void refetchMeasures();
+            }}
+            intro={
+              unmeasuredLines.length === 1
+                ? `${unmeasuredLines[0].title} is made to fit, so your tailor needs your size. A quick estimate gets you started.`
+                : 'Pieces in your cart are made to fit, so your tailor needs your size. A quick estimate gets you started.'
+            }
+          />
           <button
             onClick={() => handleBuyNow()}
             disabled={isProcessing || checkout.placing || !checkout.isReady || needsMeasurements}

@@ -209,6 +209,27 @@ function mapToProfile(set: BackendMeasurementSet, index: number): MeasurementPro
   };
 }
 
+/**
+ * What this shopper's next quick estimate costs in tokens. The first one is
+ * free, so a new shopper sees 0. Falls back to the price setting on an older
+ * server.
+ */
+export async function estimateCost(): Promise<number> {
+  try {
+    const res = await api.get('/measurements/estimate-cost');
+    const d = res.data?.data ?? res.data;
+    if (typeof d?.cost === 'number') return d.cost;
+  } catch {
+    /* older server: use the setting */
+  }
+  const settingsRes = await api.get('/users/platform-settings');
+  return Number(
+    settingsRes.data?.run_prediction_token_price ??
+    settingsRes.data?.data?.run_prediction_token_price ??
+    0,
+  );
+}
+
 // ─── Hook ─────────────────────────────────────────────────────
 export function useMeasurements() {
   const { user } = useApp();
@@ -277,16 +298,11 @@ export function useMeasurements() {
     let knownBalance: number | null = null;
     let knownCost = 0;
     try {
-      const [balanceRes, settingsRes] = await Promise.all([
+      const [balanceRes, cost] = await Promise.all([
         api.get('/token/balance'),
-        api.get('/users/platform-settings'),
+        estimateCost(),
       ]);
       const balance = Number(balanceRes.data?.tokens ?? balanceRes.data?.data?.tokens ?? 0);
-      const cost = Number(
-        settingsRes.data?.run_prediction_token_price ??
-        settingsRes.data?.data?.run_prediction_token_price ??
-        0,
-      );
       knownBalance = balance;
       knownCost = cost;
       if (cost > 0 && balance < cost) {

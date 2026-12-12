@@ -9,10 +9,11 @@ import { useTrackEvent } from '@/hooks/useTrackEvent';
 import { QlozetLogo } from '@/components/QlozetLogo';
 import { PickLooksStep } from '@/components/onboarding/PickLooksStep';
 import { FollowDesignersStep } from '@/components/onboarding/FollowDesignersStep';
+import { FitStep } from '@/components/onboarding/FitStep';
 import { Sparkles, ArrowRight, Check, Crown, Palette, Shirt, Star, Briefcase, Zap, Scissors, ShoppingBag, type LucideIcon } from 'lucide-react';
 
-type OnboardStep = 1 | 2 | 3 | 4;
-const STEPS: OnboardStep[] = [1, 2, 3, 4];
+type OnboardStep = 1 | 2 | 3 | 4 | 5;
+const STEPS: OnboardStep[] = [1, 2, 3, 4, 5];
 
 export default function OnboardingPage() {
   return (
@@ -22,9 +23,9 @@ export default function OnboardingPage() {
   );
 }
 
-// Welcome → who you shop for → pick looks → follow designers. With
-// ?redo=style (Profile → Update my style) it opens on the looks step and goes
-// back to the profile at the end.
+// Welcome → who you shop for → pick looks → follow designers → your fit
+// (optional measurements). With ?redo=style (Profile → Update my style) it
+// opens on the looks step and goes back to the profile after the designers.
 function Onboarding() {
   const router = useRouter();
   const redo = useSearchParams().get('redo') === 'style';
@@ -33,6 +34,7 @@ function Onboarding() {
   const [currentStep, setCurrentStep] = useState<OnboardStep>(redo ? 3 : 1);
   const [pickedProducts, setPickedProducts] = useState<string[]>([]);
   const finish = () => router.push(redo ? '/profile' : '/');
+  const afterStyle = () => (redo ? finish() : setCurrentStep(5));
 
   // STEP 2: Gender
   const [selectedGender, setSelectedGender] = useState<'male' | 'female' | null>(null);
@@ -118,12 +120,12 @@ function Onboarding() {
       });
       setSavingAesthetics(false);
     }
-    finish();
+    afterStyle();
   };
 
   const handleSkipAesthetics = () => {
     // Gender was already saved in handleGenderContinue
-    finish();
+    afterStyle();
   };
 
   const firstName = user?.name?.split(' ')[0] || 'there';
@@ -137,7 +139,7 @@ function Onboarding() {
         setPickedProducts(picks.productIds);
         setCurrentStep(4);
       }}
-      onSkip={finish}
+      onSkip={afterStyle}
       fallback={fallback}
     />
   );
@@ -147,10 +149,12 @@ function Onboarding() {
       gender={shopperGender}
       wide={wide}
       pickedProductIds={pickedProducts}
-      onDone={finish}
-      finishLabel={redo ? 'Done' : 'Finish'}
+      onDone={afterStyle}
+      finishLabel={redo ? 'Done' : 'Next'}
     />
   );
+
+  const fitStep = (wide: boolean) => <FitStep wide={wide} onDone={finish} />;
 
   return (
     <div className="flex min-h-screen" style={{ background: 'var(--bg-base)' }}>
@@ -165,6 +169,7 @@ function Onboarding() {
           '/image/slim-girl-1.jpg',
           '/image/bespoke-dress-1.png',
           '/image/agbada-outfit.png',
+          '/image/bespoke-kaftan-brown-1.png',
         ].map((img, idx) => (
           <div
             key={idx}
@@ -196,6 +201,7 @@ function Onboarding() {
             {currentStep === 2 && 'TAILORED TO YOUR TASTE'}
             {currentStep === 3 && 'CURATE YOUR FEED'}
             {currentStep === 4 && 'FOLLOW THE MAKERS'}
+            {currentStep === 5 && 'MADE TO YOUR SIZE'}
           </h2>
           {/* Dots */}
           <div className="flex gap-2">
@@ -395,6 +401,9 @@ function Onboarding() {
             {/* ── MOBILE STEP 4: DESIGNERS ── */}
             {currentStep === 4 && designersStep(false)}
 
+            {/* ── MOBILE STEP 5: YOUR FIT (optional) ── */}
+            {currentStep === 5 && fitStep(false)}
+
           </div>
         </div>
 
@@ -404,7 +413,7 @@ function Onboarding() {
           {/* Step counter */}
           <div className="absolute top-8 left-8 flex justify-between w-full pr-16 items-center">
             <QlozetLogo width={48} color="var(--text-primary)" />
-            <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{currentStep}/4</span>
+            <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{currentStep}/{STEPS.length}</span>
           </div>
 
           <div className="w-full max-w-[500px] flex flex-col relative z-10 animate-fade-in">
@@ -632,6 +641,9 @@ function Onboarding() {
 
             {/* ════════ DESKTOP STEP 4: DESIGNERS ════════ */}
             {currentStep === 4 && designersStep(true)}
+
+            {/* ════════ DESKTOP STEP 5: YOUR FIT (optional) ════════ */}
+            {currentStep === 5 && fitStep(true)}
 
           </div>
         </div>
