@@ -17,6 +17,7 @@ import {
 import { api } from '@/lib/api';
 import { useCurrency } from '@/context/CurrencyContext';
 import { cardStyle } from '../styles';
+import { useConfirm } from '@/components/ConfirmDialog';
 
 // ═══════════════════════════════════════════════════════════════
 //  My Reserved Fabric — the ORGANIZER side of fabric reservations.
@@ -67,6 +68,7 @@ export default function ReservedFabric() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
   const [payingId, setPayingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -171,9 +173,13 @@ export default function ReservedFabric() {
 
   const handleCancel = async (row: ReservationRow) => {
     const unclaimed = row.totalYards - row.claimedYards;
-    const ok = window.confirm(
-      `Cancel the reservation for "${row.eventName}"? ${unclaimed} unclaimed yard${unclaimed === 1 ? '' : 's'} will be released back to the vendor's stock. Guests who already paid keep their fabric.`,
-    );
+    const ok = await confirm({
+      title: `Cancel the reservation for "${row.eventName}"?`,
+      message: `${unclaimed} unclaimed yard${unclaimed === 1 ? '' : 's'} will be released back to the vendor's stock. Guests who already paid keep their fabric.`,
+      confirmLabel: 'Cancel reservation',
+      cancelLabel: 'Keep it',
+      danger: true,
+    });
     if (!ok) return;
     setCancellingId(row.id);
     try {
@@ -197,6 +203,7 @@ export default function ReservedFabric() {
 
   return (
     <div className="flex flex-col" style={{ gap: '16px' }}>
+      {confirmDialog}
       {/* ── Header card ── */}
       <div style={cardStyle}>
         <div className="flex flex-col" style={{ padding: '24px 20px' }}>

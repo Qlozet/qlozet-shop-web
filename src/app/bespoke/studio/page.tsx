@@ -25,6 +25,7 @@ import { rememberFabrics, toFabricOption } from '@/hooks/useFabricLibrary';
 
 import { type ClothingType, type DesignGender, choiceId, enrichSelections, photoFabricsFrom } from '@/data/studio-options';
 import type { ExtraFabricRole } from '@/data/studio-options';
+import { useConfirm } from '@/components/ConfirmDialog';
 
 // ═══════════════════════════════════════════════════════════════
 //  STUDIO CONTENT
@@ -278,6 +279,7 @@ function StudioContent() {
   const { createDesign, cancelDesign } = useBespokeDesigns();
   const [duplicating, setDuplicating] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
   // Phones: the bottom sheet is at its lowest, so the versions bar hides.
   const [sheetLowest, setSheetLowest] = useState(false);
   // The saved design this studio session points at. Starts as the URL param;
@@ -484,9 +486,13 @@ function StudioContent() {
 
   const handleDelete = useCallback(async () => {
     if (!savedId || deleting) return;
-    const sure = window.confirm(
-      'Delete this design? Any open quote requests will be declined.',
-    );
+    const sure = await confirm({
+      title: 'Delete this design?',
+      message: 'Any open quote requests will be declined. This can’t be undone.',
+      confirmLabel: 'Delete design',
+      cancelLabel: 'Keep it',
+      danger: true,
+    });
     if (!sure) return;
     setDeleting(true);
     const ok = await cancelDesign(savedId);
@@ -1122,6 +1128,7 @@ function StudioContent() {
         </div>,
         document.body
       )}
+      {confirmDialog}
     </div>
   );
 }

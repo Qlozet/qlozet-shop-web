@@ -285,6 +285,8 @@ export interface Order {
   parcels?: Parcel[];
   paymentStatus?: 'unpaid' | 'paid';
   refundStatus?: 'none' | 'partial' | 'refunded';
+  /** Paid by card in another currency (Stripe): refunds go back to that card, at this rate. */
+  paidByCard?: { currency: string; rate: number };
   /** Bespoke design attached to a custom outfit order (real data). */
   bespoke?: {
     name?: string;

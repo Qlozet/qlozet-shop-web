@@ -20,6 +20,7 @@ import { ReportProblemModal } from '@/components/ReportProblemModal';
 import { MeasurementQuestionsCard } from '@/components/MeasurementQuestionsCard';
 import { OrderChatModal } from '@/components/chat/OrderChatModal';
 import { PaymentConfirmDialog } from '@/components/PaymentConfirmDialog';
+import { useConfirm } from '@/components/ConfirmDialog';
 import { OrderAgreementView } from '@/components/OrderAgreementView';
 import { useWallet } from '@/hooks/useWallet';
 import { useUnreadOrderMessages } from '@/hooks/useUnreadOrderMessages';
@@ -601,6 +602,26 @@ function Progress({ status }: { status: OrderStatus }) {
   );
 }
 
+/**
+ * Where a refund goes, as the customer reads it: a card payment in another
+ * currency goes back to that card in that currency (at the rate locked at
+ * checkout); everything else to the naira wallet. Mirrors the backend's
+ * refund-words.ts.
+ */
+function refundLine(o: Order, naira: number): string {
+  if (o.paidByCard) {
+    const value = Math.round(naira * o.paidByCard.rate * 100) / 100;
+    let amount: string;
+    try {
+      amount = new Intl.NumberFormat('en-US', { style: 'currency', currency: o.paidByCard.currency }).format(value);
+    } catch {
+      amount = `${o.paidByCard.currency} ${value.toFixed(2)}`;
+    }
+    return `${amount} will be refunded to the card you paid with.`;
+  }
+  return `₦${naira.toLocaleString()} will be refunded to your wallet.`;
+}
+
 function BackBtn({ onClick }: { onClick: () => void }) {
   return (
     <button onClick={onClick} className="hidden lg:flex items-center justify-center self-start transition-all active:scale-90"
@@ -631,6 +652,7 @@ export default function OrdersSection({
   // reported is a parcel that has not arrived.
   const [disputeFor, setDisputeFor] = useState<{ orderReference: string; businessId: string; name: string; image: string; shipped?: boolean; madeToFit?: boolean } | null>(null);
   const [cancellingRef, setCancellingRef] = useState<string | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
   const [chatFor, setChatFor] = useState<{ orderReference: string; vendorName?: string; canSend: boolean } | null>(null);
   const { orders, loading, loadingMore, error, totalItems, hasMore, loadMore, refetch } = useCustomerOrders();
   const { orderAgain, busy: reorderBusy } = useOrderAgain();
@@ -694,12 +716,12 @@ export default function OrdersSection({
     setCancellingRef(o.orderNumber);
     // Ask the server what cancelling would refund and keep, so the customer
     // decides with the real numbers in front of them.
-    let message = `Cancel order ${o.orderNumber}? You'll be refunded to your wallet.`;
+    let message = `Cancel order ${o.orderNumber}? You'll be refunded to ${o.paidByCard ? 'the card you paid with' : 'your wallet'}.`;
     try {
       const res = await api.get(`/orders/customer/cancel-preview/${o.orderNumber}`);
       const q = res.data?.data ?? res.data;
       if (q && q.cancellable === false) {
-        window.alert(q.reason || 'This order can no longer be cancelled.');
+        toast.error(q.reason || 'This order can no longer be cancelled.');
         setCancellingRef(null);
         return;
       }
@@ -729,14 +751,23 @@ export default function OrdersSection({
         message =
           `Cancel order ${o.orderNumber}?\n\n` +
           parts.join('\n\n') +
-          `\n\n₦${Number(q.refund_total).toLocaleString()} will be refunded to your wallet.`;
+          `\n\n${refundLine(o, Number(q.refund_total))}`;
       } else if (q && q.paid_total > 0) {
-        message = `Cancel order ${o.orderNumber}? ₦${Number(q.refund_total).toLocaleString()} will be refunded to your wallet.`;
+        message = `Cancel order ${o.orderNumber}? ${refundLine(o, Number(q.refund_total))}`;
       }
     } catch {
       /* fall back to the plain confirmation; the server still applies its rules */
     }
-    if (!window.confirm(message)) {
+    // The question is the title; the details (fee lines, refund) go under it.
+    const question = `Cancel order ${o.orderNumber}?`;
+    const ok = await confirm({
+      title: question,
+      message: message.startsWith(question) ? message.slice(question.length).trim() : message,
+      confirmLabel: 'Cancel order',
+      cancelLabel: 'Keep order',
+      danger: true,
+    });
+    if (!ok) {
       setCancellingRef(null);
       return;
     }
@@ -749,7 +780,7 @@ export default function OrdersSection({
     } catch (err: unknown) {
       const anyErr = err as { response?: { data?: { message?: string | string[] } } };
       const msg = anyErr?.response?.data?.message;
-      window.alert((Array.isArray(msg) ? msg[0] : msg) || 'Could not cancel this order. Please try again.');
+      toast.error((Array.isArray(msg) ? msg[0] : msg) || 'Could not cancel this order. Please try again.');
     } finally {
       setCancellingRef(null);
     }
@@ -1093,6 +1124,7 @@ export default function OrdersSection({
         )}
 
         {disputeModal}
+        {confirmDialog}
 
         {chatFor && (
           <OrderChatModal
@@ -1237,6 +1269,7 @@ export default function OrdersSection({
           )}
         </Section>
         {disputeModal}
+        {confirmDialog}
       </div>
     );
   }
@@ -1244,6 +1277,7 @@ export default function OrdersSection({
   // ═══════════════ ORDERS LIST ═══════════════
   return (
     <div className="animate-fade-in flex flex-col" style={{ gap: '16px' }}>
+      {confirmDialog}
       {/* Header card — mirrors the My Measurement landing header, including
           its side info card (Fabric Usage there, On-Time Promise here). */}
       <div style={cardStyle}>

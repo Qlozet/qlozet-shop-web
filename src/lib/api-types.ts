@@ -1145,6 +1145,11 @@ export interface ApiCustomerOrder {
   bespoke_design?: ApiBespokeDesign | string | null;
   payment_status?: 'unpaid' | 'paid';
   refund_status?: 'none' | 'partial' | 'refunded';
+  /** 'stripe' = paid by card in another currency; its refunds go back to that card. */
+  processor?: 'paystack' | 'flutterwave' | 'stripe';
+  /** Naira → presentment rate locked at checkout. */
+  fx_rate?: number;
+  presentment_currency?: string;
   createdAt: string;
   updatedAt: string;
 }

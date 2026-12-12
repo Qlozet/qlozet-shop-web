@@ -402,6 +402,10 @@ export function mapApiOrder(o: ApiCustomerOrder): Order {
     parcels: mapParcels(o, items),
     paymentStatus: o.payment_status,
     refundStatus: o.refund_status,
+    paidByCard:
+      o.processor === 'stripe' && Number(o.fx_rate) > 0
+        ? { currency: (o.presentment_currency || 'USD').toUpperCase(), rate: Number(o.fx_rate) }
+        : undefined,
     bespoke: design
       ? {
           name: design.name,
