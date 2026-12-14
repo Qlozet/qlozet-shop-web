@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { ProductCard } from '@/components/ProductCard';
+import { ProductGridSkeleton } from '@/components/ListSkeleton';
 import { useApp } from '@/context/AppContext';
 import {
   getProductImage,
@@ -162,15 +163,7 @@ export function ProductListPage({ title, subtitle, products, loading, emptyText,
       )}
 
       {loading ? (
-        <div className="grid grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3 lg:gap-5">
-          {Array.from({ length: 10 }).map((_, i) => (
-            <div key={i} className="flex flex-col animate-pulse" style={{ gap: '10px' }}>
-              <div style={{ aspectRatio: '214/264', borderRadius: '16px', background: 'var(--bg-surface-elevated)' }} />
-              <div style={{ height: '11px', width: '55%', borderRadius: '6px', background: 'var(--bg-surface-elevated)' }} />
-              <div style={{ height: '13px', width: '75%', borderRadius: '6px', background: 'var(--bg-surface-elevated)' }} />
-            </div>
-          ))}
-        </div>
+        <ProductGridSkeleton />
       ) : displayProducts.length > 0 ? (
         <div className="grid grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3 lg:gap-5">
           {displayProducts.map((product) => (

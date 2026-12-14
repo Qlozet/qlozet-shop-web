@@ -1,5 +1,6 @@
 'use client';
 
+import { thumb } from '@/lib/thumb';
 import { productHref } from '@/lib/product-link';
 import React from 'react';
 import Image from 'next/image';
@@ -224,7 +225,7 @@ export const VendorShowcaseCard: React.FC<VendorShowcaseCardProps> = ({
           {(vendor.business_logo_svg_url || vendor.business_logo_url) ? (
             <div className="relative" style={{ width: '180px', height: '60px' }}>
               <Image 
-                src={vendor.business_logo_svg_url || vendor.business_logo_url || ''} 
+                src={thumb(vendor.business_logo_svg_url || vendor.business_logo_url || '', 180)} 
                 alt={vendorName} 
                 fill 
                 quality={100}

@@ -70,7 +70,7 @@ export const FabricCard: React.FC<FabricCardProps> = ({
           className="relative flex-shrink-0 overflow-hidden"
           style={{ width: '40px', height: '40px', borderRadius: '10px' }}
         >
-          <Image src={fabric.image} alt={fabric.name} fill style={{ objectFit: 'cover' }} />
+          <Image src={fabric.image} alt={fabric.name} fill sizes="40px" style={{ objectFit: 'cover' }} />
         </div>
         <div className="flex-1 text-left" style={{ overflow: 'hidden', minWidth: 0 }}>
           <p style={{

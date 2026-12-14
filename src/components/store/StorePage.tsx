@@ -1,9 +1,10 @@
 'use client';
 
+import { thumb } from '@/lib/thumb';
 import { productHref } from '@/lib/product-link';
+import { StoreSkeleton } from '@/components/store/StoreSkeleton';
 import React, { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useApp } from '@/context/AppContext';
@@ -79,7 +80,6 @@ function darkenHex(hex: string, amount: number = 0.65): string {
  */
 export default function StorePage({ storeKey }: { storeKey: string }) {
   const { fmt: fmtMoney } = useCurrency();
-  const router = useRouter();
   const { wishlist, toggleWishlist, followedVendors, toggleFollowVendor, addRecentlyViewed } = useApp();
 
   // ── Fetch live data ─────────────────────────────────────────
@@ -89,14 +89,15 @@ export default function StorePage({ storeKey }: { storeKey: string }) {
   const vendorId = vendor?._id ?? (/^[0-9a-f]{24}$/i.test(storeKey) ? storeKey : undefined);
 
   // One address per store: an id link or an old address becomes the current
-  // /s/ one, keeping any ?collection= etc. replace(), so Back doesn't bounce.
+  // /s/ one, keeping any ?collection= etc. Only the address changes: going
+  // through the router here would load the whole page a second time.
   useEffect(() => {
     if (!vendor?.slug) return;
     const target = storePath(vendor.slug);
     if (window.location.pathname !== target) {
-      router.replace(`${target}${window.location.search}`);
+      window.history.replaceState(null, '', `${target}${window.location.search}`);
     }
-  }, [vendor?.slug]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [vendor?.slug]);
   const { products: vendorProducts, loading: productsLoading } = useVendorProducts(vendorId);
   const { collections } = useVendorCollections(vendorId);
   // Products this vendor currently has an active discount on — each carries its
@@ -199,11 +200,7 @@ export default function StorePage({ storeKey }: { storeKey: string }) {
 
   // ── Loading state ───────────────────────────────────────────
   if (vendorLoading || productsLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <span className="w-10 h-10 rounded-full border-2 border-white/20 border-t-white animate-spin" />
-      </div>
-    );
+    return <StoreSkeleton />;
   }
 
   if (!vendor) {
@@ -352,7 +349,7 @@ export default function StorePage({ storeKey }: { storeKey: string }) {
           {(vendor.business_logo_svg_url || vendor.business_logo_url) ? (
             <div className="relative w-full max-w-[400px]" style={{ height: 'clamp(60px, 15vw, 120px)', padding: '0 20px' }}>
               <Image 
-                src={vendor.business_logo_svg_url || vendor.business_logo_url || ''} 
+                src={thumb(vendor.business_logo_svg_url || vendor.business_logo_url || '', 400)} 
                 alt={vendorName} 
                 fill 
                 quality={100}
@@ -463,7 +460,7 @@ export default function StorePage({ storeKey }: { storeKey: string }) {
             )}
             <button onClick={() => setActiveFilter('All')} className="flex items-center gap-2 backdrop-blur-md rounded-full hover:bg-white/25 transition-colors border border-white/15 shadow-lg" style={{ padding: '5px 16px 5px 5px', backgroundColor: activeFilter === 'All' ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.12)' }}>
               <div className="w-7 h-7 rounded-full overflow-hidden relative flex-shrink-0 bg-white/20 flex items-center justify-center text-xs font-bold text-white">
-                {vendorProducts[0] ? <Image src={getProductImage(vendorProducts[0])} alt="Shop All" fill className="object-cover" /> : 'All'}
+                {vendorProducts[0] ? <Image src={getProductImage(vendorProducts[0])} alt="Shop All" fill sizes="28px" className="object-cover" /> : 'All'}
               </div>
               <span className="text-white text-xs font-bold">Shop all</span>
             </button>
@@ -474,7 +471,7 @@ export default function StorePage({ storeKey }: { storeKey: string }) {
               return (
                 <button key={col._id} onClick={() => setActiveFilter(col._id)} className="flex items-center gap-2 backdrop-blur-md rounded-full hover:bg-white/25 transition-colors border border-white/15 shadow-lg" style={{ padding: '5px 16px 5px 5px', backgroundColor: activeFilter === col._id ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.12)' }}>
                   <div className="w-7 h-7 rounded-full flex-shrink-0 overflow-hidden relative bg-white/20 flex items-center justify-center text-[10px] text-white font-bold">
-                    {colImage ? <Image src={colImage} alt={colName} fill className="object-cover" /> : colName[0]}
+                    {colImage ? <Image src={colImage} alt={colName} fill sizes="28px" className="object-cover" /> : colName[0]}
                   </div>
                   <span className="text-white text-xs font-bold whitespace-nowrap">{colName}</span>
                 </button>
@@ -495,7 +492,7 @@ export default function StorePage({ storeKey }: { storeKey: string }) {
                 <div key={col._id} className="flex-shrink-0 w-[220px] md:w-[260px] snap-center group cursor-pointer" onClick={() => setActiveFilter(col._id)}>
                   <div className="w-full aspect-[4/3] rounded-2xl overflow-hidden relative border border-white/8" style={{ backgroundColor: midBg, marginBottom: '14px' }}>
                     {colImage ? (
-                      <Image src={colImage} alt={col.title || col.name || ''} fill className="object-cover group-hover:scale-105 transition-transform duration-700 ease-out" />
+                      <Image src={colImage} alt={col.title || col.name || ''} fill sizes="260px" className="object-cover group-hover:scale-105 transition-transform duration-700 ease-out" />
                     ) : (
                       <div className="absolute inset-0 flex items-center justify-center">
                         <span className="text-white/20 font-bold text-lg tracking-widest uppercase">{col.title || col.name}</span>
@@ -826,7 +823,7 @@ export default function StorePage({ storeKey }: { storeKey: string }) {
                           <div className="flex items-center gap-3" style={{ marginBottom: '12px', padding: '8px', borderRadius: '12px', backgroundColor: sheetSubtle }}>
                             {reviewProduct && (
                               <div className="relative flex-shrink-0 overflow-hidden" style={{ width: '40px', height: '40px', borderRadius: '10px' }}>
-                                <Image src={getProductImage(reviewProduct)} alt={getProductName(reviewProduct)} fill className="object-cover" />
+                                <Image src={getProductImage(reviewProduct)} alt={getProductName(reviewProduct)} fill sizes="40px" className="object-cover" />
                               </div>
                             )}
                             <div className="flex-1 min-w-0">

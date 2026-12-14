@@ -2,11 +2,14 @@
 
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { toast } from 'sonner';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
+import { thumb } from '@/lib/thumb';
 import { storeHref } from '@/lib/store-link';
 import { productHref } from '@/lib/product-link';
+import { peekImage } from '@/lib/peek';
+import { ProductSkeleton } from '@/components/product/ProductSkeleton';
 import { useApp, cartLineId, type CartItem } from '@/context/AppContext';
 import { useCurrency } from '@/context/CurrencyContext';
 import { ProductCard } from '@/components/ProductCard';
@@ -75,36 +78,6 @@ import {
   Eye as PreviewIcon,
 } from 'lucide-react';
 
-// ─── Loading Skeleton ─────────────────────────────────────────
-function ProductDetailSkeleton() {
-  return (
-    <div className="flex flex-col animate-pulse" style={{ padding: '8px 0 48px', gap: '32px' }}>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-10 w-full" style={{ maxWidth: '1200px', margin: '0 auto' }}>
-        {/* Image placeholder */}
-        <div className="rounded-[20px] bg-[#F0EBE4]" style={{ aspectRatio: '3/4' }} />
-        {/* Info panel */}
-        <div className="flex flex-col" style={{ gap: '20px' }}>
-          <div className="h-3 w-20 rounded" style={{ background: 'var(--border-glass)' }} />
-          <div className="h-6 w-48 rounded" style={{ background: 'var(--border-glass)' }} />
-          <div className="h-4 w-64 rounded" style={{ background: 'var(--border-glass)' }} />
-          <div className="h-7 w-32 rounded" style={{ background: 'var(--border-glass)' }} />
-          <div className="flex" style={{ gap: '8px' }}>
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="w-8 h-8 rounded-full" style={{ background: 'var(--border-glass)' }} />
-            ))}
-          </div>
-          <div className="flex" style={{ gap: '8px' }}>
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="rounded-[10px]" style={{ width: '42px', height: '42px', background: 'var(--border-glass)' }} />
-            ))}
-          </div>
-          <div className="h-12 w-full rounded-[14px]" style={{ background: 'var(--border-glass)' }} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 const PREVIEW_REASON: Record<string, string> = {
   not_active: 'It is not published yet (draft, scheduled or switched off).',
   in_review: 'It is waiting for Qlozet to review it.',
@@ -161,6 +134,8 @@ export default function ProductDetailsPage({ productKey }: { productKey: string 
   const trackEvent = useTrackEvent();
 
   const productId = productKey;
+  const [cardImage] = useState(peekImage(usePathname()));
+  const [heroLoaded, setHeroLoaded] = useState(false);
 
   // ── External fabric applied via the "Use Fabric" flow ──────────
   // UseFabricModal navigates to /products/:id?fabric=<fabricProductId>&customize=true.
@@ -193,14 +168,15 @@ export default function ProductDetailsPage({ productKey }: { productKey: string 
 
   // One address per product: an id link, or a /p/ link with an old name in
   // it, becomes the current one, keeping ?fabric= / ?preview= etc.
-  // replace(), so Back doesn't bounce.
+  // Only the address changes: going through the router here would load the
+  // whole page a second time.
   const canonicalPath = product?.code ? productHref(product) : null;
   useEffect(() => {
     if (!canonicalPath) return;
     if (window.location.pathname !== canonicalPath) {
-      router.replace(`${canonicalPath}${window.location.search}`);
+      window.history.replaceState(null, '', `${canonicalPath}${window.location.search}`);
     }
-  }, [canonicalPath]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [canonicalPath]);
 
   // Load the applied fabric's min_cut so the yardage defaults to a valid amount
   // (the backend rejects appliedFabricYards < fabric.min_cut).
@@ -448,6 +424,8 @@ export default function ProductDetailsPage({ productKey }: { productKey: string 
 
   // Zoom state
   const [isZoomed, setIsZoomed] = useState(false);
+  // The full-size picture is only worth fetching once a pointer is on it.
+  const [zoomLikely, setZoomLikely] = useState(false);
   const [zoomPos, setZoomPos] = useState({ x: 50, y: 50 });
   const lastTapTime = useRef(0);
   const imageContainerRef = useRef<HTMLDivElement>(null);
@@ -1282,7 +1260,7 @@ export default function ProductDetailsPage({ productKey }: { productKey: string 
   }, [colors]);
 
   // ── Loading & Error States ──────────────────────────────────
-  if (productLoading) return <ProductDetailSkeleton />;
+  if (productLoading) return <ProductSkeleton />;
 
   if (previewToken && (productError || !product)) {
     return (
@@ -1335,7 +1313,7 @@ export default function ProductDetailsPage({ productKey }: { productKey: string 
         }}
       />
       <div
-        className="flex flex-col animate-fade-in relative lg:overflow-x-clip"
+        className="flex flex-col relative lg:overflow-x-clip"
         style={{ padding: '8px 0 48px', gap: '32px' }}
       >
         {isPreview && <PreviewBanner live={!!preview?.live} reason={preview?.reason ?? null} />}
@@ -1370,10 +1348,12 @@ export default function ProductDetailsPage({ productKey }: { productKey: string 
               style={{
                 aspectRatio: '3 / 4',
                 borderRadius: '20px',
-                background: '#F5F5F5',
+                // The card's picture holds the place until the sharp one is in.
+                background: cardImage && !heroLoaded ? `#F5F5F5 url("${cardImage}") center / cover` : '#F5F5F5',
                 cursor: isZoomed ? 'zoom-out' : 'zoom-in',
                 touchAction: isZoomed ? 'none' : 'auto',
               }}
+              onPointerEnter={() => setZoomLikely(true)}
               onDoubleClick={handleDoubleClick}
               onMouseMove={handleMouseMove}
               onTouchStart={handleTouchStart}
@@ -1394,6 +1374,7 @@ export default function ProductDetailsPage({ productKey }: { productKey: string 
                   priority
                   sizes="(max-width: 768px) 100vw, 50vw"
                   draggable={false}
+                  onLoad={() => setHeroLoaded(true)}
                 />
               )}
 
@@ -1439,7 +1420,7 @@ export default function ProductDetailsPage({ productKey }: { productKey: string 
                 style={{
                   opacity: isZoomed ? 1 : 0,
                   pointerEvents: isZoomed ? 'auto' : 'none',
-                  backgroundImage: `url(${currentImage})`,
+                  backgroundImage: zoomLikely ? `url(${currentImage})` : undefined,
                   backgroundSize: '250%',
                   backgroundPosition: `${zoomPos.x}% ${zoomPos.y}%`,
                   backgroundRepeat: 'no-repeat',
@@ -1577,7 +1558,7 @@ export default function ProductDetailsPage({ productKey }: { productKey: string 
                             <div className="flex items-center justify-center bg-white rounded-[8px] flex-shrink-0 overflow-hidden" style={{ width: '32px', height: '32px' }}>
                               {displayImage ? (
                                 /* eslint-disable-next-line @next/next/no-img-element */
-                                <img src={displayImage} alt={displayName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                <img src={thumb(displayImage, 32)} alt={displayName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                               ) : (
                                 <span style={{ fontSize: '18px' }}>{displayEmoji}</span>
                               )}
@@ -1673,7 +1654,7 @@ export default function ProductDetailsPage({ productKey }: { productKey: string 
                       <div className="flex items-center justify-center overflow-hidden" style={{ width: '28px', height: '28px', borderRadius: '50%', background: 'var(--bg-surface-elevated)', flexShrink: 0 }}>
                         {style?.imageUrl ? (
                           /* eslint-disable-next-line @next/next/no-img-element */
-                          <img loading="lazy" decoding="async" src={style.imageUrl} alt={style.label} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          <img loading="lazy" decoding="async" src={thumb(style.imageUrl, 60)} alt={style.label} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                         ) : (
                           <Scissors size={13} color="var(--text-muted)" />
                         )}
@@ -1705,7 +1686,7 @@ export default function ProductDetailsPage({ productKey }: { productKey: string 
                       <div className="relative overflow-hidden flex-shrink-0" style={{ width: '28px', height: '28px', borderRadius: '50%', background: 'var(--bg-surface-elevated)' }}>
                         {selFab?.image ? (
                           /* eslint-disable-next-line @next/next/no-img-element */
-                          <img loading="lazy" src={selFab.image} alt={selFab.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          <img loading="lazy" src={thumb(selFab.image, 28)} alt={selFab.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                         ) : (
                           <span className="flex items-center justify-center w-full h-full"><Layers size={13} color="var(--text-muted)" /></span>
                         )}
@@ -1980,7 +1961,7 @@ export default function ProductDetailsPage({ productKey }: { productKey: string 
                         >
                           {style.imageUrl ? (
                             /* eslint-disable-next-line @next/next/no-img-element */
-                            <img loading="lazy" decoding="async" src={style.imageUrl} alt={style.label} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            <img loading="lazy" decoding="async" src={thumb(style.imageUrl, 60)} alt={style.label} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                           ) : (
                             <span style={{ fontSize: '22px' }}>{style.emoji}</span>
                           )}

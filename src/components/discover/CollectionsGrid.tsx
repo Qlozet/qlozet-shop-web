@@ -1,5 +1,6 @@
 'use client';
 
+import { thumb } from '@/lib/thumb';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import type { ApiCollection } from '@/lib/api-types';
@@ -46,7 +47,7 @@ export function CollectionsGrid({ collections, loading }: CollectionsGridProps) 
                   {cover && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={cover}
+                      src={thumb(cover, 400)}
                       alt={name}
                       className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                     />

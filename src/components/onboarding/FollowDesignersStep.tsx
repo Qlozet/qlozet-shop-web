@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Check, Loader2, Search, Store, X } from 'lucide-react';
+import { thumb } from '@/lib/thumb';
 import { api } from '@/lib/api';
 import { useApp } from '@/context/AppContext';
 
@@ -170,7 +171,7 @@ export function FollowDesignersStep({ gender, pickedProductIds, onDone, finishLa
                     <span className="absolute overflow-hidden" style={{ inset: 0, borderRadius: '50%' }}>
                       {photo ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={photo} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        <img src={thumb(photo, 160)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                       ) : (
                         <span className="flex items-center justify-center" style={{ width: '100%', height: '100%' }}>
                           <Store size={26} color="var(--text-muted)" />

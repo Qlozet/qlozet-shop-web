@@ -4,6 +4,7 @@ import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
+import { thumb } from '@/lib/thumb';
 import { type BrowseCategory } from '@/data/taxonomy';
 import { useTheme } from '@/context/ThemeContext';
 
@@ -95,8 +96,7 @@ export function BrowseCategoriesGrid({ categories, title = 'Browse Categories' }
                       />
                     );
                   }
-                  const productId = cat.productIds?.[i];
-                  const href = cat.links?.[i] ?? (productId ? `/products/${productId}` : undefined);
+                  const href = cat.links?.[i] ?? cat.productLinks?.[i];
                   // Designs and templates can live on hosts next/image isn't set up for.
                   const unoptimized = !!cat.links?.[i];
                   return href ? (
@@ -112,7 +112,7 @@ export function BrowseCategoriesGrid({ categories, title = 'Browse Categories' }
                         background: 'var(--bg-surface-elevated)',
                       }}
                     >
-                      <Image src={img} alt="" fill unoptimized={unoptimized} className="object-cover hover:scale-105 transition-transform duration-300" />
+                      <Image src={unoptimized ? thumb(img, 180) : img} alt="" fill sizes="(max-width: 1024px) 25vw, 140px" unoptimized={unoptimized} className="object-cover hover:scale-105 transition-transform duration-300" />
                     </Link>
                   ) : (
                     <div
@@ -125,7 +125,7 @@ export function BrowseCategoriesGrid({ categories, title = 'Browse Categories' }
                         background: 'var(--bg-surface-elevated)',
                       }}
                     >
-                      <Image src={img} alt="" fill className="object-cover group-hover:scale-105 transition-transform duration-300" />
+                      <Image src={img} alt="" fill sizes="(max-width: 1024px) 25vw, 140px" className="object-cover group-hover:scale-105 transition-transform duration-300" />
                     </div>
                   );
                 })}

@@ -1,5 +1,6 @@
 'use client';
 
+import { thumb } from '@/lib/thumb';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Loader2, Search, X } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -273,7 +274,7 @@ export function PickLooksStep({ gender, onDone, onSkip, fallback, continueLabel 
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={look.image}
+                    src={thumb(look.image, 240)}
                     alt=""
                     loading="lazy"
                     style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: on ? 0.85 : 1 }}

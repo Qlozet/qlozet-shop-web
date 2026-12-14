@@ -1,5 +1,6 @@
 'use client';
 
+import { thumb } from '@/lib/thumb';
 import { isProductHref, productHref } from '@/lib/product-link';
 import React, { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
@@ -249,7 +250,7 @@ export default function RecentlyViewedPage() {
                     >
                       {logo ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img loading="lazy" decoding="async" src={logo} alt={name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        <img loading="lazy" decoding="async" src={thumb(logo, 60)} alt={name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                       ) : (
                         <Store size={14} color="var(--brand-brown)" />
                       )}

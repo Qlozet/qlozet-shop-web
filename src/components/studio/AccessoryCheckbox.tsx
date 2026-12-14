@@ -1,5 +1,6 @@
 'use client';
 
+import { thumb } from '@/lib/thumb';
 import React, { useRef } from 'react';
 import { Check } from 'lucide-react';
 import { type AccessoryOption } from '@/data/studio-options';
@@ -60,7 +61,7 @@ export const AccessoryCheckbox: React.FC<AccessoryCheckboxProps> = ({
           {accessory.imageUrl ? (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
-              src={accessory.imageUrl}
+              src={thumb(accessory.imageUrl, 60)}
               alt={accessory.name}
               style={{ objectFit: 'cover', width: '100%', height: '100%' }}
               loading="lazy"

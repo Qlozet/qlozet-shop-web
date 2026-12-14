@@ -3,6 +3,7 @@
 import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { thumb } from '@/lib/thumb';
 import { storeHref } from '@/lib/store-link';
 import { Star } from 'lucide-react';
 import type { ApiBusinessPublic, ApiProduct } from '@/lib/api-types';
@@ -83,7 +84,7 @@ export const VendorDealCard: React.FC<VendorDealCardProps> = ({
             {(vendor.business_logo_svg_url || vendor.business_logo_url) ? (
               <div className="relative" style={{ width: '180px', height: '60px' }}>
                 <Image 
-                  src={vendor.business_logo_svg_url || vendor.business_logo_url || ''} 
+                  src={thumb(vendor.business_logo_svg_url || vendor.business_logo_url || '', 180)} 
                   alt={vendorName} 
                   fill 
                   quality={100}

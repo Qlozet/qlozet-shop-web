@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { storeHref } from '@/lib/store-link';
+import { productHref } from '@/lib/product-link';
 import { ChevronLeft, ChevronRight, Tag } from 'lucide-react';
 import type { ApiBusinessPublic, ApiProduct } from '@/lib/api-types';
 import { getProductImage, getProductImages } from '@/lib/api-types';
@@ -33,7 +34,7 @@ export const VendorCard: React.FC<VendorCardProps> = ({
 
   // Get all images from vendor's products for the carousel
   const carouselImages = products.flatMap((p) =>
-    getProductImages(p).map((img) => ({ image: img, productId: p._id }))
+    getProductImages(p).map((img) => ({ image: img, href: productHref(p) }))
   );
   const images = carouselImages.slice(0, 5);
   const totalDots = Math.min(images.length, 5);
@@ -86,7 +87,7 @@ export const VendorCard: React.FC<VendorCardProps> = ({
       onMouseLeave={() => { setIsHovered(false); setActiveIdx(0); }}
     >
       {/* Product Image Carousel — full bleed */}
-      <Link href={`/products/${currentImage.productId}`} className="absolute inset-0">
+      <Link href={currentImage.href} className="absolute inset-0">
         {images.map((img, idx) => (
           <div
             key={idx}

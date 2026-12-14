@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, ChevronRight, Ruler, Scissors, Plus, Store } from 'lucide-react';
 import type { CSSProperties } from 'react';
+import { thumb } from '@/lib/thumb';
 import { useApp } from '@/context/AppContext';
 import {
   usePersonalizedFeed,
@@ -389,7 +390,7 @@ export default function ForYouPage() {
                       >
                         {logo ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img loading="lazy" decoding="async" src={logo} alt={vendorName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          <img loading="lazy" decoding="async" src={thumb(logo, 30)} alt={vendorName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                         ) : (
                           <Store size={15} color="var(--brand-brown)" />
                         )}

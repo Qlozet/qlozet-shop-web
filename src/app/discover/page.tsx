@@ -18,6 +18,7 @@ import { useVendors } from '@/hooks/useVendors';
 import { usePersonalizedFeed, useTrendingProducts } from '@/hooks/useRecommendations';
 import { useBespokeDesigns } from '@/hooks/useBespokeDesigns';
 import { api } from '@/lib/api';
+import { productHref } from '@/lib/product-link';
 import type { ApiFeedItem, ApiProduct } from '@/lib/api-types';
 import { getProductImage, getProductTaxonomy } from '@/lib/api-types';
 import type { BrowseCategory } from '@/data/taxonomy';
@@ -175,11 +176,11 @@ export default function DiscoverPage() {
     if (cat.label === 'DESIGNS') {
       const { tiles, href } = designTiles;
       if (tiles.length === 0) return null;
-      return { ...cat, href, images: tiles.map((t) => t.image), productIds: [], links: tiles.map((t) => t.link) };
+      return { ...cat, href, images: tiles.map((t) => t.image), links: tiles.map((t) => t.link) };
     }
     const items = productsFor(cat.label).filter((p) => getProductImage(p)).slice(0, 3);
     if (items.length === 0) return null;
-    return { ...cat, images: items.map((p) => getProductImage(p)), productIds: items.map((p) => p._id), links: undefined };
+    return { ...cat, images: items.map((p) => getProductImage(p)), productLinks: items.map((p) => productHref(p)), links: undefined };
   };
 
   const shopCategories = BROWSE_CATEGORIES

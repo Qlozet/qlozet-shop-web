@@ -1,5 +1,6 @@
 'use client';
 
+import { thumb } from '@/lib/thumb';
 import { productHref } from '@/lib/product-link';
 import React, { useState } from 'react';
 import { useParams } from 'next/navigation';
@@ -20,6 +21,7 @@ import { DiscoverBreadcrumb } from '@/components/discover/DiscoverBreadcrumb';
 import { CollectionsGrid } from '@/components/discover/CollectionsGrid';
 import { usePlatformCollections } from '@/hooks/useCollections';
 import { ProductCard } from '@/components/ProductCard';
+import { ProductRowsSkeleton } from '@/components/ListSkeleton';
 
 import { ProductCarousel } from '@/components/discover/ProductCarousel';
 
@@ -271,7 +273,7 @@ export default function DiscoverSlugPage() {
               {typeImage[pt] && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={typeImage[pt]}
+                  src={thumb(typeImage[pt], 28)}
                   alt=""
                   style={{ width: '28px', height: '28px', borderRadius: '8px', objectFit: 'cover', flexShrink: 0 }}
                 />
@@ -333,22 +335,7 @@ export default function DiscoverSlugPage() {
 
       {/* ── Product Carousels / Skeleton ─────────────────────────────── */}
       {productsLoading ? (
-        <div className="flex flex-col animate-pulse" style={{ gap: '32px' }}>
-          {[1, 2].map((i) => (
-            <div key={i} className="flex flex-col" style={{ gap: '16px' }}>
-              <div className="h-4 w-40 bg-[var(--bg-surface-elevated)] rounded" />
-              <div className="flex overflow-x-auto hide-scrollbar" style={{ gap: '16px' }}>
-                {[1, 2, 3, 4].map((j) => (
-                  <div key={j} className="flex-shrink-0 flex flex-col" style={{ width: '240px', gap: '12px' }}>
-                    <div className="rounded-[16px] bg-[var(--bg-surface-elevated)]" style={{ width: '240px', height: '320px' }} />
-                    <div className="h-4 w-3/4 bg-[var(--bg-surface-elevated)] rounded" />
-                    <div className="h-3 w-1/2 bg-[var(--bg-surface-elevated)] rounded" />
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
+        <ProductRowsSkeleton />
       ) : selectedProductType ? (
         /* ── Product-type view: a grid of that type's products ── */
         displayProducts.length > 0 ? (

@@ -1,5 +1,6 @@
 'use client';
 
+import { thumb } from '@/lib/thumb';
 import React, { useRef } from 'react';
 import { type StyleOption } from '@/data/studio-options';
 import { useLongPress, PreviewCard } from './PreviewCard';
@@ -59,7 +60,7 @@ export const StyleOptionButton: React.FC<StyleOptionButtonProps> = ({
           {option.imageUrl ? (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
-              src={option.imageUrl}
+              src={thumb(option.imageUrl, 160)}
               alt={option.label}
               style={{ objectFit: 'cover', width: '100%', height: '100%' }}
               loading="lazy"

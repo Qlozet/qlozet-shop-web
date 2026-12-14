@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { thumb } from '@/lib/thumb';
 import { consumeDeepLink } from '@/lib/deep-link';
 import { useApp } from '@/context/AppContext';
 import { useBespokeDesigns } from '@/hooks/useBespokeDesigns';
@@ -844,7 +845,7 @@ function BespokeContent() {
                     return (
                       <Link href={`/bespoke/studio?name=${encodeURIComponent(design.name)}&type=${encodeURIComponent(design.category)}&designId=${design.id}`} key={design.id} className="group flex flex-col cursor-pointer transition-transform hover:-translate-y-1" style={{ gap: '8px', textDecoration: 'none' }}>
                         <div className="relative overflow-hidden bg-[var(--bg-surface-elevated)]" style={{ aspectRatio: '214/264', borderRadius: '20px' }}>
-                          <Image src={design.image} alt={design.name} fill style={{ objectFit: 'cover' }} className="transition-transform duration-700 group-hover:scale-105" />
+                          <Image src={design.image} alt={design.name} fill sizes="(max-width: 1024px) 50vw, 280px" style={{ objectFit: 'cover' }} className="transition-transform duration-700 group-hover:scale-105" />
                           {/* Status badge */}
                           <div
                             className="absolute"
@@ -962,7 +963,7 @@ function BespokeContent() {
             {(templates ?? []).map((t) => (
               <Link href={`/bespoke/studio?name=${encodeURIComponent(t.name)}&type=${encodeURIComponent(t.category)}&gender=${t.gender}&template=${t.id}`} key={t.id} className="group flex flex-col cursor-pointer transition-transform hover:-translate-y-1" style={{ gap: '8px', textDecoration: 'none' }}>
                 <div className="relative overflow-hidden bg-[var(--bg-surface-elevated)]" style={{ aspectRatio: '214/264', borderRadius: '20px' }}>
-                  <Image src={t.image} alt={t.name} fill style={{ objectFit: 'cover' }} className="transition-transform duration-700 group-hover:scale-105" />
+                  <Image src={t.image} alt={t.name} fill sizes="(max-width: 1024px) 50vw, 280px" style={{ objectFit: 'cover' }} className="transition-transform duration-700 group-hover:scale-105" />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end" style={{ padding: '10px' }}>
                     <span
                       className="w-full flex items-center justify-center transition-all"
@@ -1103,7 +1104,7 @@ function BespokeContent() {
                                 <div className="overflow-hidden" style={{ width: '44px', height: '52px', borderRadius: '10px', background: 'var(--bg-surface-elevated)', flexShrink: 0 }}>
                                   {d.design_images?.[0] && (
                                     // eslint-disable-next-line @next/next/no-img-element
-                                    <img loading="lazy" decoding="async" src={d.design_images[0]} alt={d.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                    <img loading="lazy" decoding="async" src={thumb(d.design_images[0], 200)} alt={d.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                   )}
                                 </div>
                                 <div>

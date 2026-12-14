@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { guardedLeave } from '@/lib/leave-guard';
+import { watchCardPresses } from '@/lib/peek';
 import Link from 'next/link';
 import { useApp } from '@/context/AppContext';
 import { Footer } from '@/components/Footer';
@@ -26,6 +27,73 @@ import {
   LayoutGrid
 } from 'lucide-react';
 
+// Same width as Tailwind's `lg`, where the two layouts swap.
+const DESKTOP = '(min-width: 1024px)';
+const watchDesktop = (onChange: () => void) => {
+  const query = window.matchMedia(DESKTOP);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+};
+
+/**
+ * Which of the two layouts should hold the page. The server can't know, so
+ * the first paint has both (CSS hides one); from then on only the layout on
+ * screen does, or every page would load and fetch twice. A layout that has
+ * been shown keeps its page, so turning a tablet and back loses nothing.
+ */
+function usePageSlots() {
+  const desktop = useSyncExternalStore<boolean | null>(
+    watchDesktop,
+    () => window.matchMedia(DESKTOP).matches,
+    () => null,
+  );
+  const [shown, setShown] = useState({ mobile: false, desktop: false });
+  if (desktop === true && !shown.desktop) setShown({ ...shown, desktop: true });
+  if (desktop === false && !shown.mobile) setShown({ ...shown, mobile: true });
+  return {
+    mobile: desktop !== true || shown.mobile,
+    desktop: desktop !== false || shown.desktop,
+  };
+}
+
+/**
+ * The page scrolls inside its own box on desktop and inside <body> on phones.
+ * The browser looks after neither: a new page opened part-way down, or slid
+ * there, and Back lost its place. Start new pages at the top, and put the
+ * scroll back on Back and Forward.
+ */
+function usePageScroll(box: React.RefObject<HTMLDivElement | null>, pathname: string) {
+  const places = useRef(new Map<string, number>());
+  const goingBackTo = useRef<string | null>(null);
+
+  useEffect(() => {
+    const onPop = () => {
+      goingBackTo.current = window.location.pathname;
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  useLayoutEffect(() => {
+    const seen = places.current;
+    const top = goingBackTo.current === pathname ? (seen.get(pathname) ?? 0) : 0;
+    goingBackTo.current = null;
+    // 'instant', because <body> is set to scroll smoothly.
+    const scrollers = [box.current, document.body].filter((el) => el !== null);
+    const onScroll = (e: Event) => {
+      const el = e.currentTarget as HTMLElement;
+      seen.set(pathname, el.scrollTop);
+    };
+    for (const el of scrollers) {
+      el.scrollTo({ top, behavior: 'instant' });
+      el.addEventListener('scroll', onScroll, { passive: true });
+    }
+    return () => {
+      for (const el of scrollers) el.removeEventListener('scroll', onScroll);
+    };
+  }, [box, pathname]);
+}
+
 interface CustomerShellProps {
   children: React.ReactNode;
 }
@@ -40,6 +108,9 @@ export const CustomerShell: React.FC<CustomerShellProps> = ({ children }) => {
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout, cart, gender, setGender } = useApp();
+  const slots = usePageSlots();
+
+  useEffect(watchCardPresses, []);
 
   // Search state
   const [searchQuery, setSearchQuery] = useState('');
@@ -48,6 +119,7 @@ export const CustomerShell: React.FC<CustomerShellProps> = ({ children }) => {
   // Track top search visibility on Home page gender selection screen
   const [isTopSearchVisible, setIsTopSearchVisible] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  usePageScroll(scrollContainerRef, pathname);
 
   useEffect(() => {
     if (pathname !== '/') {
@@ -60,8 +132,8 @@ export const CustomerShell: React.FC<CustomerShellProps> = ({ children }) => {
 
     const setupObserver = () => {
       const container = scrollContainerRef.current;
-      // The home page's children render in BOTH the mobile and desktop layout
-      // branches, so #homepage-top-search exists twice. getElementById would
+      // The page can be in BOTH the mobile and desktop layout branches (see
+      // usePageSlots), so #homepage-top-search can exist twice. getElementById would
       // return the first (mobile) copy, which is display:none on desktop and thus
       // never intersects. Query WITHIN the desktop scroll container to observe the
       // visible one.
@@ -201,7 +273,7 @@ export const CustomerShell: React.FC<CustomerShellProps> = ({ children }) => {
         {/* ── Mobile Content ── */}
         <main className="flex-1 overflow-y-auto hide-scrollbar" style={{ paddingBottom: isStudio || isVendorPage ? '0' : isSearchPage ? '140px' : '72px' }}>
           <div style={{ padding: isStudio || isVendorPage ? '0' : '24px 20px 20px 20px' }}>
-            {children}
+            {slots.mobile && children}
           </div>
           {!isSearchPage && !isStudio && !isVendorPage && (
             <div style={{ padding: '20px' }}>
@@ -447,7 +519,7 @@ export const CustomerShell: React.FC<CustomerShellProps> = ({ children }) => {
         >
           <main className={`flex-1 flex flex-col w-full h-full min-h-min ${isStudio ? 'overflow-hidden' : ''}`} style={{ padding: isStudio || isVendorPage ? '0' : '40px' }}>
             <div className="flex-1 flex flex-col">
-              {children}
+              {slots.desktop && children}
             </div>
             {!isSearchPage && !isStudio && !isVendorPage && (
               <div className="w-full" style={{ marginTop: 'auto', paddingTop: '80px' }}>
