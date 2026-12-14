@@ -435,8 +435,14 @@ export function useAskFashion(): UseAskFashionReturn {
         setState({ data: payload, loading: false, error: null });
         return payload;
       } catch (err: unknown) {
+        // The server says why (the day's questions are used up, not enough
+        // tokens). Axios's own message is only "Request failed with status…".
+        const said = (err as { response?: { data?: { message?: unknown } } })
+          ?.response?.data?.message;
         const message =
-          err instanceof Error ? err.message : 'AI search failed';
+          typeof said === 'string' && said
+            ? said
+            : "The stylist couldn't answer. Please try again.";
         setState({ data: null, loading: false, error: message });
         return null;
       }
