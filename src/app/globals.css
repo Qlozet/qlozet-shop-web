@@ -512,3 +512,36 @@ body.logo-landing [data-store-logo-spot] {
 @media (prefers-reduced-motion: reduce) {
   .tab-pop { animation: none; }
 }
+
+/* The search button growing into the search bar (CustomerShell). The
+   piece widens leftwards from the button's spot; the field fades in once
+   there is room, and fades out first on the way back. */
+.search-morph {
+  transition:
+    width 340ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 340ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    right 340ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    bottom 340ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 340ms ease;
+}
+.search-morph-icon {
+  transition: transform 340ms cubic-bezier(0.2, 0.8, 0.2, 1), color 240ms ease;
+  transform: translateX(0);
+}
+.search-morph[data-open='false'] .search-morph-icon {
+  /* Centred in the 52px circle, a touch larger like the old button. */
+  transform: translateX(-0.5px) scale(1.1);
+}
+.search-morph-field {
+  transition: opacity 200ms ease 140ms, transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1) 60ms;
+}
+.search-morph[data-open='false'] .search-morph-field {
+  opacity: 0;
+  transform: translateX(12px);
+  transition: opacity 100ms ease, transform 200ms ease;
+  pointer-events: none;
+}
+.search-morph-tap:active { background: rgba(0, 0, 0, 0.04) !important; }
+@media (prefers-reduced-motion: reduce) {
+  .search-morph, .search-morph-icon, .search-morph-field { transition: none; }
+}

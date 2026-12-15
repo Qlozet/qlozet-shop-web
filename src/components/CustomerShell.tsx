@@ -151,6 +151,9 @@ export const CustomerShell: React.FC<CustomerShellProps> = ({ children }) => {
 
   // Search state
   const [searchQuery, setSearchQuery] = useState('');
+  // Tapped the round search button on this page: it grows into the bar
+  // right away, before /search arrives.
+  const [searchOpeningOn, setSearchOpeningOn] = useState<string | null>(null);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
 
   // Track top search visibility on Home page gender selection screen
@@ -213,6 +216,10 @@ export const CustomerShell: React.FC<CustomerShellProps> = ({ children }) => {
 
   const isAuthPage = pathname.startsWith('/auth');
   const isSearchPage = pathname.startsWith('/search');
+  // Once a page arrives (or the push was dropped and you went elsewhere),
+  // the bar follows the page again.
+  if (searchOpeningOn !== null && searchOpeningOn !== pathname) setSearchOpeningOn(null);
+  const searchOpen = isSearchPage || searchOpeningOn === pathname;
   const isStudio = pathname.startsWith('/bespoke/studio');
   // A store page: the old /vendor/<id> link or the store's /s/<address>.
   // It draws its own full-bleed, vendor-themed layout, so the shell steps back.
@@ -327,62 +334,68 @@ export const CustomerShell: React.FC<CustomerShellProps> = ({ children }) => {
           )}
         </main>
 
-        {/* ── Floating Search Button — navigates to /search on non-search pages ── */}
-        {!isStudio && !isSearchPage && (
-        <button
-          onClick={() => guardedLeave(() => router.push('/search'))}
-          className="fixed z-50 flex items-center justify-center transition-all active:scale-90"
+        {/* ── Search: one piece that is the round button on other pages and
+             grows into the bar above the tab bar on /search (and shrinks
+             back when you leave). The magnifier stays put; the field opens
+             out around it. Tapped, it starts growing at once, before the
+             page arrives. ── */}
+        {!isStudio && (
+        <div
+          className="search-morph"
+          data-open={searchOpen ? 'true' : 'false'}
           style={{
-            bottom: '90px',
-            right: '20px',
-            width: '52px',
-            height: '52px',
-            borderRadius: '50%',
+            position: 'fixed',
+            zIndex: 50,
+            bottom: searchOpen ? '84px' : '90px',
+            right: searchOpen ? '12px' : '20px',
+            width: searchOpen ? 'calc(100% - 24px)' : '52px',
+            height: searchOpen ? '56px' : '52px',
+            borderRadius: '50px',
+            overflow: 'hidden',
             background: 'var(--bg-base)',
-            boxShadow: '0 4px 20px rgba(0,0,0,0.12), 0 1px 4px rgba(0,0,0,0.08)',
+            boxShadow: searchOpen
+              ? '0 4px 20px rgba(0,0,0,0.08), 0 1px 4px rgba(0,0,0,0.04)'
+              : '0 4px 20px rgba(0,0,0,0.12), 0 1px 4px rgba(0,0,0,0.08)',
             border: '1px solid var(--border-glass)',
-            cursor: 'pointer',
           }}
         >
-          <Search size={20} strokeWidth={2} color="var(--text-primary)" />
-        </button>
-        )}
-
-        {/* ── Bottom Search Bar — only on /search page, above tab bar ── */}
-        {isSearchPage && !isStudio && (
-          <div
-            className="fixed left-0 right-0 z-50"
-            style={{ bottom: '84px' }}
+          <form
+            onSubmit={handleSearchSubmit}
+            className="flex items-center"
+            style={{
+              position: 'absolute',
+              top: 0,
+              bottom: 0,
+              left: 0,
+              width: 'calc(100vw - 26px)',
+              padding: '8px 8px 8px 16px',
+              gap: '8px',
+            }}
           >
-            <form
-              onSubmit={handleSearchSubmit}
-              className="flex items-center"
-              style={{
-                padding: '8px 8px 8px 18px',
-                gap: '8px',
-                margin: '0 12px',
-                background: 'var(--bg-base)',
-                borderRadius: '50px',
-                boxShadow: '0 4px 20px rgba(0,0,0,0.08), 0 1px 4px rgba(0,0,0,0.04)',
-                border: '1px solid var(--border-glass)',
-              }}
-            >
-              <Search size={18} strokeWidth={2} color="#AAAAAA" className="flex-shrink-0" />
+            <Search
+              size={18}
+              strokeWidth={2}
+              className="search-morph-icon flex-shrink-0"
+              color={searchOpen ? '#AAAAAA' : 'var(--text-primary)'}
+            />
+            <div className="search-morph-field flex items-center flex-1" style={{ gap: '8px', minWidth: 0 }}>
               <input
                 type="text"
                 value={searchQuery}
+                tabIndex={searchOpen ? 0 : -1}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Ask anything about fashion..."
                 className="flex-1 bg-transparent border-none outline-none text-[14px] font-medium placeholder-[#999]"
                 style={{ color: 'var(--text-primary)', backgroundColor: 'transparent', border: 'none', outline: 'none', boxShadow: 'none', WebkitAppearance: 'none', padding: 0, minWidth: 0 }}
               />
               {searchQuery && (
-                <button type="button" onClick={() => setSearchQuery('')} className="flex-shrink-0" style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px' }}>
+                <button type="button" tabIndex={searchOpen ? 0 : -1} onClick={() => setSearchQuery('')} className="flex-shrink-0" style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px' }}>
                   <X size={16} color="#AAAAAA" />
                 </button>
               )}
               <button
                 type="submit"
+                tabIndex={searchOpen ? 0 : -1}
                 className="flex items-center justify-center flex-shrink-0 transition-transform active:scale-90"
                 style={{
                   width: '38px',
@@ -395,8 +408,20 @@ export const CustomerShell: React.FC<CustomerShellProps> = ({ children }) => {
               >
                 <ArrowRight size={18} strokeWidth={2.5} color="var(--brand-fill-text)" />
               </button>
-            </form>
-          </div>
+            </div>
+          </form>
+          {!searchOpen && (
+            <button
+              aria-label="Search"
+              onClick={() => guardedLeave(() => {
+                setSearchOpeningOn(pathname);
+                router.push('/search');
+              })}
+              className="search-morph-tap"
+              style={{ position: 'absolute', inset: 0, background: 'transparent', border: 'none', cursor: 'pointer' }}
+            />
+          )}
+        </div>
         )}
 
         {/* ── Mobile Bottom Tab Bar ── */}
