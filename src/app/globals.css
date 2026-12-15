@@ -479,3 +479,23 @@
 body.hero-landing [data-hero] {
   visibility: hidden;
 }
+
+/* A store's logo is moving to its place on the cover (lib/peek.ts). */
+body.logo-landing [data-store-logo-spot] {
+  visibility: hidden;
+}
+
+/* A store's items, arriving one after another. */
+@keyframes store-item-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+.store-item-in {
+  animation: store-item-in 420ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+.store-fade-in {
+  animation: fadeIn 500ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .store-item-in, .store-fade-in { animation: none; }
+}

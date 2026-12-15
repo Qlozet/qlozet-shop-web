@@ -3,6 +3,8 @@
 import { thumb } from '@/lib/thumb';
 import { productHref } from '@/lib/product-link';
 import { StoreSkeleton } from '@/components/store/StoreSkeleton';
+import { storeLogoReady } from '@/lib/peek';
+import { storeColors } from '@/lib/store-theme';
 import React, { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import Image from 'next/image';
@@ -61,17 +63,6 @@ const DISCOUNT_TYPE_COLORS: Record<string, string> = {
 };
 const DEFAULT_DISCOUNT_COLOR = '#4B5563'; // slate — unknown/legacy types
 
-function darkenHex(hex: string, amount: number = 0.65): string {
-  const clean = hex.replace('#', '');
-  const r = parseInt(clean.substring(0, 2), 16);
-  const g = parseInt(clean.substring(2, 4), 16);
-  const b = parseInt(clean.substring(4, 6), 16);
-  const dr = Math.round(r * (1 - amount));
-  const dg = Math.round(g * (1 - amount));
-  const db = Math.round(b * (1 - amount));
-  return `#${dr.toString(16).padStart(2, '0')}${dg.toString(16).padStart(2, '0')}${db.toString(16).padStart(2, '0')}`;
-}
-
 /**
  * A store's page. Reached at /s/<address> (the one to share) or the older
  * /vendor/<id>; `storeKey` is whichever of the two the visitor used. The
@@ -99,6 +90,16 @@ export default function StorePage({ storeKey }: { storeKey: string }) {
     }
   }, [vendor?.slug]);
   const { products: vendorProducts, loading: productsLoading } = useVendorProducts(vendorId);
+
+  // Opened from a card: its logo is on its way to the cover (lib/peek.ts).
+  const coverShown = Boolean(vendor);
+  useEffect(() => {
+    if (coverShown) storeLogoReady();
+  }, [coverShown, storeKey]);
+
+  // Items fade in only when they arrive; coming back to the store, they are
+  // simply there.
+  const [itemsArrive] = useState(() => vendorLoading || productsLoading);
   const { collections } = useVendorCollections(vendorId);
   // Products this vendor currently has an active discount on — each carries its
   // populated `applied_discount` (title, type, value).
@@ -199,7 +200,8 @@ export default function StorePage({ storeKey }: { storeKey: string }) {
   const clearDealFilter = () => setActiveFilter('All');
 
   // ── Loading state ───────────────────────────────────────────
-  if (vendorLoading || productsLoading) {
+  // The page shows as soon as the store is in; its items follow.
+  if (vendorLoading) {
     return <StoreSkeleton />;
   }
 
@@ -215,16 +217,7 @@ export default function StorePage({ storeKey }: { storeKey: string }) {
   // ── Derive fields ───────────────────────────────────────────
   const vendorName = vendor.business_name;
   const isFollowing = followedVendors.includes(vendor._id);
-  const themeColor = vendor.theme_color || '#8D7F72';
-  const tcClean = themeColor.replace('#', '');
-  const tcR = parseInt(tcClean.substring(0, 2), 16);
-  const tcG = parseInt(tcClean.substring(2, 4), 16);
-  const tcB = parseInt(tcClean.substring(4, 6), 16);
-  const brightness = (tcR * 299 + tcG * 587 + tcB * 114) / 1000;
-  const isLightTheme = brightness > 180;
-
-  const darkBg = isLightTheme ? darkenHex(themeColor, 0.05) : darkenHex(themeColor, 0.70);
-  const midBg = isLightTheme ? darkenHex(themeColor, 0.12) : darkenHex(themeColor, 0.50);
+  const { darkBg, midBg, isLight: isLightTheme } = storeColors(vendor.theme_color);
 
   const sheetBg = isLightTheme ? '#FFFFFF' : darkBg;
   const sheetText = isLightTheme ? '#1a1a1a' : '#ffffff';
@@ -238,7 +231,10 @@ export default function StorePage({ storeKey }: { storeKey: string }) {
   const vendorReviewCount = vendor.total_ratings ?? 0;
   const vendorLogo = vendor.business_logo_url;
   const logoInitials = vendorName.slice(0, 2).toUpperCase();
-  const heroImage = vendor.cover_image_url || (vendorProducts[0] ? getProductImage(vendorProducts[0]) : '/image/bespoke-agbada-orange.webp');
+  // No cover: the first item's photo, once the items are in.
+  const heroImage =
+    vendor.cover_image_url ||
+    (vendorProducts[0] ? getProductImage(vendorProducts[0]) : productsLoading ? '' : '/image/bespoke-agbada-orange.webp');
 
   // Collection lookup for filter tabs
   const collectionMap = new Map(collections.map((c) => [c._id, c.title || c.name || '']));
@@ -322,7 +318,11 @@ export default function StorePage({ storeKey }: { storeKey: string }) {
       <div className="w-full">
         <div className="relative w-full overflow-hidden rounded-[24px] lg:rounded-[30px]" style={{ height: '55vh', minHeight: '420px' }}>
           <div className="absolute inset-0">
-          <Image src={heroImage} alt={vendorName} fill quality={90} style={{ objectFit: 'cover', objectPosition: 'center 20%' }} sizes="100vw" priority />
+          {heroImage ? (
+            <Image src={heroImage} alt={vendorName} fill quality={90} style={{ objectFit: 'cover', objectPosition: 'center 20%' }} sizes="100vw" priority className={itemsArrive ? 'store-fade-in' : undefined} />
+          ) : (
+            <div className="absolute inset-0" style={{ background: midBg }} />
+          )}
           <div className="absolute inset-0" style={{ background: `linear-gradient(to bottom, transparent 20%, ${darkBg}cc 60%, ${darkBg} 85%)` }} />
         </div>
 
@@ -347,7 +347,7 @@ export default function StorePage({ storeKey }: { storeKey: string }) {
         {/* Center Title or Logo */}
         <div className="absolute inset-0 flex flex-col items-center justify-end pointer-events-none" style={{ paddingBottom: '48px' }}>
           {(vendor.business_logo_svg_url || vendor.business_logo_url) ? (
-            <div className="relative w-full max-w-[400px]" style={{ height: 'clamp(60px, 15vw, 120px)', padding: '0 20px' }}>
+            <div data-store-logo-spot="real" className="relative w-full max-w-[400px]" style={{ height: 'clamp(60px, 15vw, 120px)', padding: '0 20px' }}>
               <Image 
                 src={thumb(vendor.business_logo_svg_url || vendor.business_logo_url || '', 400)} 
                 alt={vendorName} 
@@ -575,7 +575,7 @@ export default function StorePage({ storeKey }: { storeKey: string }) {
         )}
 
         {/* Product Grid */}
-        {colProductsLoading ? (
+        {colProductsLoading || (productsLoading && activeFilter === 'All') ? (
           <div className="grid grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(214px,1fr))] gap-3 lg:gap-6 justify-items-center" style={{ marginTop: '32px' }}>
             {Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className="flex flex-col w-full animate-pulse">
@@ -587,7 +587,7 @@ export default function StorePage({ storeKey }: { storeKey: string }) {
           </div>
         ) : filteredProducts.length > 0 ? (
           <div className="grid grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(214px,1fr))] gap-3 lg:gap-6 justify-items-center" style={{ marginTop: '32px' }}>
-            {filteredProducts.map((product) => {
+            {filteredProducts.map((product, i) => {
               const isFav = wishlist.includes(product._id);
               const prodName = getProductName(product);
               const prodImage = getProductImage(product);
@@ -596,7 +596,12 @@ export default function StorePage({ storeKey }: { storeKey: string }) {
               const prodTag = getProductTag(product);
 
               return (
-                <Link href={productHref(product)} key={product._id} className="flex flex-col group cursor-pointer w-full">
+                <Link
+                  href={productHref(product)}
+                  key={product._id}
+                  className={`flex flex-col group cursor-pointer w-full${itemsArrive ? ' store-item-in' : ''}`}
+                  style={itemsArrive ? { animationDelay: `${Math.min(i, 11) * 45}ms` } : undefined}
+                >
                   <ProductThumb
                     imageUrl={prodImage}
                     alt={prodName}

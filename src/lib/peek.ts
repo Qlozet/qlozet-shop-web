@@ -1,6 +1,8 @@
 'use client';
 
 import { api } from '@/lib/api';
+import { storeLook } from '@/lib/store-link';
+import { storeColors } from '@/lib/store-theme';
 
 // ═══════════════════════════════════════════════════════════════
 //  PEEK
@@ -12,10 +14,15 @@ import { api } from '@/lib/api';
 //  Works for any link to a product or a store: the shell listens once for
 //  the whole app, cards need nothing extra.
 //
-//  The picture also travels: it grows from the card into the product page's
-//  main picture, and on Back it shrinks into its card again. The page marks
-//  that picture with data-hero; the shell calls landPicture() after each
-//  page change.
+//  Things also travel between pages:
+//  - a product's picture grows from its card into the page's main picture
+//    (marked data-hero), and on Back shrinks into its card again;
+//  - a store's page opens out of the card that was pressed, in the store's
+//    colour, and its logo moves to its place on the cover (marked
+//    data-store-logo-spot, "placeholder" until the store has loaded and
+//    "real" after). On Back the logo goes home to its card.
+//  The shell calls landPicture() after each page change; the store page
+//  calls storeLogoReady() once its real cover is on screen.
 // ═══════════════════════════════════════════════════════════════
 
 const PRODUCT_PATH = /^\/(?:p|products)\/([^/]+)$/;
@@ -23,16 +30,56 @@ const STORE_PATH = /^\/(?:s|vendor)\/([^/]+)$/;
 
 let last: { path: string; image: string } | null = null;
 
-/** Where a picture sits on screen, and how round its corners are. */
-type Box = { top: number; left: number; width: number; height: number; radius: string };
+/** The picture of the product just pressed, if `path` is where it leads. */
+export function peekImage(path: string): string | null {
+  return last?.path === path ? last.image : null;
+}
 
-/** A picture on its way: to a product page, or back into its card. */
-let trip: { kind: 'open' | 'back'; path: string; image: string; from: Box } | null = null;
+/** The colour (and logo) of the store just pressed, if `path` is where it leads. */
+export function peekStore(path: string): { color: string | null; logo: string | null } | null {
+  if (opened?.path !== path || opened.kind !== 'store') return null;
+  return { color: opened.color, logo: opened.logo };
+}
+
+/** Where something sits on screen, and how it is drawn there. */
+type Box = { top: number; left: number; width: number; height: number; radius: string; fill: string };
+
+type Fit = 'cover' | 'contain';
+
+type Trip = {
+  kind: 'product' | 'store';
+  path: string;
+  /** The picture to move: a product photo, or a store's logo. */
+  image: string | null;
+  /** That picture's box on the card. */
+  from: Box | null;
+  /** The whole card, for a store page to open out of. */
+  card: Box | null;
+  color: string | null;
+  logo: string | null;
+};
+
+/** What was last pressed. Kept after landing: the store placeholder reads it. */
+let opened: Trip | null = null;
+/** A trip waiting for its page to be on screen. */
+let trip: Trip | null = null;
+/** On Back: a picture to send home into its card. */
+let homeward: { path: string; image: string; from: Box; fit: Fit } | null = null;
 let here = '';
+
+const CLEAR = 'rgba(0, 0, 0, 0)';
 
 function boxOf(el: Element): Box {
   const r = el.getBoundingClientRect();
-  return { top: r.top, left: r.left, width: r.width, height: r.height, radius: getComputedStyle(el).borderRadius };
+  const css = getComputedStyle(el);
+  return {
+    top: r.top,
+    left: r.left,
+    width: r.width,
+    height: r.height,
+    radius: css.borderRadius,
+    fill: css.backgroundColor,
+  };
 }
 
 const shown = (el: Element) => {
@@ -40,75 +87,178 @@ const shown = (el: Element) => {
   return r.width > 0 && r.height > 0;
 };
 
-const onScreen = (b: Box) =>
-  b.top < window.innerHeight && b.top + b.height > 0 && b.width > 0;
+const onScreen = (b: Box) => b.top < window.innerHeight && b.top + b.height > 0 && b.width > 0;
 
 const stillMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** The part of a card that shows its picture (the picture may be zoomed inside it). */
+/** The box that shows a card's picture (the picture may be zoomed inside it). */
 function pictureFrame(img: HTMLImageElement, link: Element): Element {
   const frame = img.closest('.overflow-hidden');
-  return frame && link.contains(frame) ? frame : img;
+  if (!frame || !link.contains(frame)) return img;
+  const a = frame.getBoundingClientRect();
+  const b = img.getBoundingClientRect();
+  // A clipping box much bigger than the picture is the card itself.
+  return a.width * a.height > 2.5 * b.width * b.height ? img : frame;
 }
+
+const fileOf = (url: string) => decodeURIComponent(url).split('?')[0].split('/').pop() ?? '';
+
+/** The store's logo inside a link to it, if the link shows one. */
+function logoIn(link: Element, logo: string | null | undefined): HTMLImageElement | null {
+  if (!logo) return null;
+  const name = fileOf(logo);
+  return (
+    [...link.querySelectorAll('img')].find(
+      (img) =>
+        img.complete &&
+        img.naturalWidth > 0 &&
+        shown(img) &&
+        decodeURIComponent(img.currentSrc).includes(name),
+    ) ?? null
+  );
+}
+
+const visibleIn = (selector: string) => [...document.querySelectorAll(selector)].find(shown);
+
+// ─── The moving copy ──────────────────────────────────────────
 
 const EASE = 'cubic-bezier(0.2, 0, 0, 1)';
 
-/**
- * Moves a copy of the picture from one box to another, above the page, then
- * fades it out over the real one. `hide` stays invisible until it lands.
- */
-function fly(image: string, from: Box, to: Box, hide: (on: boolean) => void, ms: number) {
-  const ghost = document.createElement('div');
-  ghost.setAttribute('aria-hidden', 'true');
-  Object.assign(ghost.style, {
+type Ghost = { el: HTMLDivElement; move: Animation | null };
+
+const frameAt = (b: Box) => ({
+  transform: `translate(${b.left}px, ${b.top}px)`,
+  width: `${b.width}px`,
+  height: `${b.height}px`,
+  borderRadius: b.radius,
+  backgroundColor: b.fill,
+});
+
+function place(g: Ghost, b: Box) {
+  Object.assign(g.el.style, frameAt(b));
+}
+
+function makeGhost(image: string, from: Box, fit: Fit): Ghost {
+  const el = document.createElement('div');
+  el.setAttribute('aria-hidden', 'true');
+  Object.assign(el.style, {
     position: 'fixed',
     zIndex: '45',
     pointerEvents: 'none',
-    background: `#F5F5F5 url("${image}") center / cover no-repeat`,
     top: '0',
     left: '0',
-    width: `${from.width}px`,
-    height: `${from.height}px`,
-    borderRadius: from.radius,
+    backgroundImage: `url("${image}")`,
+    backgroundPosition: 'center',
+    backgroundSize: fit,
+    backgroundRepeat: 'no-repeat',
   });
-  const at = (b: Box) => ({
-    transform: `translate(${b.left}px, ${b.top}px)`,
-    width: `${b.width}px`,
-    height: `${b.height}px`,
-    borderRadius: b.radius,
-  });
-  document.body.appendChild(ghost);
+  document.body.appendChild(el);
+  const g: Ghost = { el, move: null };
+  place(g, from);
+  return g;
+}
+
+/** Moves the copy from wherever it is now to `to`. False if sent elsewhere first. */
+function glide(g: Ghost, to: Box, ms: number): Promise<boolean> {
+  const now = { ...boxOf(g.el), fill: getComputedStyle(g.el).backgroundColor };
+  g.move?.cancel();
+  place(g, now);
+  const move = g.el.animate([frameAt(now), frameAt(to)], { duration: ms, easing: EASE, fill: 'forwards' });
+  g.move = move;
+  return move.finished.then(
+    () => {
+      if (g.move !== move) return false;
+      place(g, to);
+      return true;
+    },
+    () => false,
+  );
+}
+
+/** Fades the copy out over the real thing, now showing under it. */
+function vanish(g: Ghost) {
+  g.move = null;
+  g.el
+    .animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' })
+    .finished.catch(() => {})
+    .finally(() => g.el.remove());
+}
+
+/** Moves a copy from one box to another, keeping `hide` invisible until it lands. */
+function fly(image: string, from: Box, to: Box, fit: Fit, hide: (on: boolean) => void, ms: number) {
+  const g = makeGhost(image, from, fit);
   hide(true);
-  const move = ghost.animate([at(from), at(to)], { duration: ms, easing: EASE, fill: 'forwards' });
-  const done = () => {
+  void glide(g, to, ms).then(() => {
     hide(false);
-    ghost
-      .animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: 'forwards' })
-      .finished.catch(() => {})
-      .finally(() => ghost.remove());
-  };
-  move.finished.then(done, done);
+    vanish(g);
+  });
 }
 
-function hideHeroes(on: boolean) {
-  document.body.classList.toggle('hero-landing', on);
-}
-
-/** Fade the new page in behind the picture, so the picture leads. */
+/** Fade the new page in behind a flying picture, so the picture leads. */
 function fadeInPage() {
-  const page = [...document.querySelectorAll('[data-page]')].find(shown);
-  page?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay: 60, easing: 'ease-out', fill: 'backwards' });
+  visibleIn('[data-page]')?.animate([{ opacity: 0 }, { opacity: 1 }], {
+    duration: 320,
+    delay: 60,
+    easing: 'ease-out',
+    fill: 'backwards',
+  });
 }
 
-/** Back from a product page: remember where its picture was, to shrink it home. */
-function onBack() {
-  if (!PRODUCT_PATH.test(here) || stillMotion()) return;
-  const hero = [...document.querySelectorAll('[data-hero]')].find(shown);
-  const img = hero?.querySelector('img');
-  if (!hero || !img?.complete || !img.currentSrc) return;
-  const from = boxOf(hero);
-  if (onScreen(from)) trip = { kind: 'back', path: here, image: img.currentSrc, from };
+/** Open the new page out of the card that was pressed. */
+function openOutOf(card: Box) {
+  const page = visibleIn('[data-page]');
+  if (!page) return;
+  const r = page.getBoundingClientRect();
+  const from = [
+    Math.max(0, card.top - r.top),
+    Math.max(0, r.right - (card.left + card.width)),
+    Math.max(0, r.bottom - (card.top + card.height)),
+    Math.max(0, card.left - r.left),
+  ];
+  const radius = card.radius === '0px' ? '16px' : card.radius;
+  page.animate(
+    [
+      { clipPath: `inset(${from.map((n) => `${n}px`).join(' ')} round ${radius})` },
+      { clipPath: 'inset(0px 0px 0px 0px round 0px)' },
+    ],
+    { duration: 460, easing: EASE },
+  );
 }
+
+// ─── A store's logo, which may have to wait for the store ─────
+
+let logoTrip: { ghost: Ghost; path: string; giveUp: ReturnType<typeof setTimeout> } | null = null;
+
+function setLogoHidden(on: boolean) {
+  document.body.classList.toggle('logo-landing', on);
+}
+
+function endLogoTrip() {
+  const t = logoTrip;
+  if (!t) return;
+  logoTrip = null;
+  clearTimeout(t.giveUp);
+  setLogoHidden(false);
+  vanish(t.ghost);
+}
+
+/** Moves the waiting logo to the cover's real logo, once that is on screen. */
+function logoToRealSpot(ms: number) {
+  const t = logoTrip;
+  if (!t || t.path !== here) return;
+  const spot = visibleIn('[data-store-logo-spot="real"]');
+  if (!spot) return;
+  void glide(t.ghost, { ...boxOf(spot), fill: CLEAR }, ms).then((landed) => {
+    if (landed && logoTrip === t) endLogoTrip();
+  });
+}
+
+/** The store page calls this once its real cover is on screen. */
+export function storeLogoReady(): void {
+  requestAnimationFrame(() => logoToRealSpot(360));
+}
+
+// ─── Landing ──────────────────────────────────────────────────
 
 /**
  * Called by the shell once a page is on screen (and scrolled into place).
@@ -116,33 +266,86 @@ function onBack() {
  */
 export function landPicture(pathname: string): void {
   here = pathname;
+  if (logoTrip && logoTrip.path !== pathname) endLogoTrip();
   const t = trip;
+  const back = homeward;
   trip = null;
-  if (!t) return;
+  homeward = null;
+
   requestAnimationFrame(() => {
-    if (t.kind === 'open') {
-      if (t.path !== pathname) return;
-      const hero = [...document.querySelectorAll('[data-hero]')].find(shown);
-      if (!hero) return;
-      fadeInPage();
-      fly(t.image, t.from, boxOf(hero), hideHeroes, 440);
+    if (t && t.path === pathname) {
+      if (t.kind === 'product') landProduct(t);
+      else landStore(t);
       return;
     }
-    // Back: into the card that opened it, if that card is in view.
-    const link = [...document.querySelectorAll(`a[href="${CSS.escape(t.path)}"]`)].find(shown);
-    const img = link?.querySelector('img');
-    if (!link || !img) return;
-    const frame = pictureFrame(img, link) as HTMLElement;
-    const to = boxOf(frame);
-    if (!onScreen(to)) return;
-    fly(t.image, t.from, to, (on) => { frame.style.visibility = on ? 'hidden' : ''; }, 380);
+    if (back) goHome(back);
   });
 }
 
-/** The picture of the product just pressed, if `path` is where it leads. */
-export function peekImage(path: string): string | null {
-  return last?.path === path ? last.image : null;
+function landProduct(t: Trip) {
+  const hero = visibleIn('[data-hero]');
+  if (!hero || !t.image || !t.from) return;
+  fadeInPage();
+  const hide = (on: boolean) => document.body.classList.toggle('hero-landing', on);
+  fly(t.image, t.from, boxOf(hero), 'cover', hide, 440);
 }
+
+function landStore(t: Trip) {
+  if (t.card) openOutOf(t.card);
+  if (!t.image || !t.from) return;
+  const spot = visibleIn('[data-store-logo-spot]');
+  if (!spot) return;
+  // Just the logo moves, not the circle or tile it sits on in the card.
+  const ghost = makeGhost(t.image, { ...t.from, fill: CLEAR }, 'contain');
+  setLogoHidden(true);
+  // If the store never arrives, don't leave its logo hanging.
+  const mine = { ghost, path: t.path, giveUp: setTimeout(endLogoTrip, 5000) };
+  logoTrip = mine;
+  const real = spot.getAttribute('data-store-logo-spot') === 'real';
+  void glide(ghost, { ...boxOf(spot), fill: CLEAR }, 460).then((landed) => {
+    if (!landed || logoTrip !== mine) return;
+    // On the placeholder: carry on to the real cover if it is there by now.
+    if (real) endLogoTrip();
+    else logoToRealSpot(300);
+  });
+}
+
+/** Back: send the picture home into the card that opened it, if in view. */
+function goHome(back: { path: string; image: string; from: Box; fit: Fit }) {
+  const link = visibleIn(`a[href="${CSS.escape(back.path)}"]`);
+  if (!link) return;
+  const img =
+    back.fit === 'contain' ? logoIn(link, storeLook(back.path)?.logo) : link.querySelector('img');
+  if (!img) return;
+  const frame = pictureFrame(img, link) as HTMLElement;
+  const to = boxOf(frame);
+  if (!onScreen(to)) return;
+  const hide = (on: boolean) => {
+    frame.style.visibility = on ? 'hidden' : '';
+  };
+  // A logo goes home as the card draws it: the cover's version is made for
+  // the store's colour and can vanish on a light list.
+  const image = back.fit === 'contain' ? img.currentSrc : back.image;
+  fly(image, back.from, back.fit === 'contain' ? { ...to, fill: CLEAR } : to, back.fit, hide, 380);
+}
+
+/** Back from a product or store page: remember its picture, to send it home. */
+function onBack() {
+  endLogoTrip();
+  if (stillMotion()) return;
+  const isProduct = PRODUCT_PATH.test(here);
+  if (!isProduct && !STORE_PATH.test(here)) return;
+  const spot = visibleIn(isProduct ? '[data-hero]' : '[data-store-logo-spot="real"]');
+  const img = spot?.querySelector('img');
+  if (!spot || !img?.complete || !img.currentSrc) return;
+  const box = boxOf(spot);
+  const from = isProduct ? box : { ...box, fill: CLEAR };
+  if (onScreen(from)) {
+    homeward = { path: here, image: img.currentSrc, from, fit: isProduct ? 'cover' : 'contain' };
+  }
+}
+
+// ─── Presses ──────────────────────────────────────────────────
 
 function onPress(e: MouseEvent) {
   if (e.button !== 0 || !(e.target instanceof Element)) return;
@@ -150,13 +353,29 @@ function onPress(e: MouseEvent) {
   if (e.target.closest('button')) return;
   const link = e.target.closest('a');
   if (!link || link.origin !== window.location.origin) return;
+  const moving = !stillMotion();
 
   // The page's own hook asks for exactly the same a moment later and shares
   // this answer (see the deduplication in api.ts).
   const startLoading = (url: string) => void api.get(url).catch(() => {});
 
   const store = STORE_PATH.exec(link.pathname)?.[1];
-  if (store) startLoading(`/business/public/${decodeURIComponent(store).toLowerCase()}`);
+  if (store) {
+    startLoading(`/business/public/${decodeURIComponent(store).toLowerCase()}`);
+    const look = storeLook(link.pathname);
+    const logo = logoIn(link, look?.logo);
+    opened = {
+      kind: 'store',
+      path: link.pathname,
+      image: logo?.currentSrc ?? null,
+      from: logo ? boxOf(pictureFrame(logo, link)) : null,
+      card: boxOf(link),
+      color: look?.color ? storeColors(look.color).color : null,
+      logo: look?.logo ?? null,
+    };
+    trip = moving ? opened : null;
+    return;
+  }
 
   const key = PRODUCT_PATH.exec(link.pathname)?.[1];
   if (!key) return;
@@ -169,10 +388,18 @@ function onPress(e: MouseEvent) {
       (img.checkVisibility?.({ opacityProperty: true }) ?? true),
   );
   last = image ? { path: link.pathname, image: image.currentSrc } : null;
-  trip =
-    image && !stillMotion()
-      ? { kind: 'open', path: link.pathname, image: image.currentSrc, from: boxOf(pictureFrame(image, link)) }
-      : null;
+  opened = image
+    ? {
+        kind: 'product',
+        path: link.pathname,
+        image: image.currentSrc,
+        from: boxOf(pictureFrame(image, link)),
+        card: null,
+        color: null,
+        logo: null,
+      }
+    : null;
+  trip = moving ? opened : null;
 
   if (!new URLSearchParams(link.search).has('preview')) {
     startLoading(`/products/${decodeURIComponent(key)}`);
