@@ -265,6 +265,7 @@ export function storeLogoReady(): void {
  * Finishes the trip a pressed card or Back started, if it was to this page.
  */
 export function landPicture(pathname: string): void {
+  const before = here;
   here = pathname;
   if (logoTrip && logoTrip.path !== pathname) endLogoTrip();
   const t = trip;
@@ -278,8 +279,28 @@ export function landPicture(pathname: string): void {
       else landStore(t);
       return;
     }
-    if (back) goHome(back);
+    // (A card scrolled out of view gets the fade instead.)
+    if (back && goHome(back)) return;
+    // Any other page change: a short, soft fade. Not on the first page, and
+    // not when only the address of the open page changed (a product or store
+    // moving to its current address).
+    if (before && !samePage(before, pathname)) softFade();
   });
+}
+
+const samePage = (a: string, b: string) =>
+  (PRODUCT_PATH.test(a) && PRODUCT_PATH.test(b)) || (STORE_PATH.test(a) && STORE_PATH.test(b));
+
+/** The new page fades in with a tiny lift: quick enough never to feel like waiting. */
+function softFade() {
+  if (stillMotion()) return;
+  visibleIn('[data-page]')?.animate(
+    [
+      { opacity: 0, transform: 'translateY(6px)' },
+      { opacity: 1, transform: 'none' },
+    ],
+    { duration: 220, easing: EASE },
+  );
 }
 
 function landProduct(t: Trip) {
@@ -311,15 +332,15 @@ function landStore(t: Trip) {
 }
 
 /** Back: send the picture home into the card that opened it, if in view. */
-function goHome(back: { path: string; image: string; from: Box; fit: Fit }) {
+function goHome(back: { path: string; image: string; from: Box; fit: Fit }): boolean {
   const link = visibleIn(`a[href="${CSS.escape(back.path)}"]`);
-  if (!link) return;
+  if (!link) return false;
   const img =
     back.fit === 'contain' ? logoIn(link, storeLook(back.path)?.logo) : link.querySelector('img');
-  if (!img) return;
+  if (!img) return false;
   const frame = pictureFrame(img, link) as HTMLElement;
   const to = boxOf(frame);
-  if (!onScreen(to)) return;
+  if (!onScreen(to)) return false;
   const hide = (on: boolean) => {
     frame.style.visibility = on ? 'hidden' : '';
   };
@@ -327,6 +348,7 @@ function goHome(back: { path: string; image: string; from: Box; fit: Fit }) {
   // the store's colour and can vanish on a light list.
   const image = back.fit === 'contain' ? img.currentSrc : back.image;
   fly(image, back.from, back.fit === 'contain' ? { ...to, fill: CLEAR } : to, back.fit, hide, 380);
+  return true;
 }
 
 /** Back from a product or store page: remember its picture, to send it home. */

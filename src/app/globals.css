@@ -499,3 +499,16 @@ body.logo-landing [data-store-logo-spot] {
 @media (prefers-reduced-motion: reduce) {
   .store-item-in, .store-fade-in { animation: none; }
 }
+
+/* A main tab's icon pops as its tab opens (CustomerShell). */
+@keyframes tab-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+.tab-pop {
+  animation: tab-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-pop { animation: none; }
+}

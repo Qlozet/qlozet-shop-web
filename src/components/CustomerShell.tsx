@@ -4,6 +4,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useSyncExternalSto
 import { usePathname, useRouter } from 'next/navigation';
 import { guardedLeave } from '@/lib/leave-guard';
 import { landPicture, watchCardPresses } from '@/lib/peek';
+import { watchPictures } from '@/lib/picture-fade';
 import Link from 'next/link';
 import { useApp } from '@/context/AppContext';
 import { Footer } from '@/components/Footer';
@@ -56,11 +57,15 @@ function usePageSlots() {
   };
 }
 
+/** The main tabs. Each keeps its place: leave Home halfway down, come back to it there. */
+const TABS = new Set(['/', '/discover', '/bespoke', '/cart', '/wishlist', '/profile']);
+
 /**
  * The page scrolls inside its own box on desktop and inside <body> on phones.
  * The browser looks after neither: a new page opened part-way down, or slid
- * there, and Back lost its place. Start new pages at the top, and put the
- * scroll back on Back and Forward.
+ * there, and Back lost its place. New pages start at the top; Back, Forward
+ * and the main tabs go back to where they were. Returns a way to glide to the
+ * top, for tapping the tab that is already open.
  */
 function usePageScroll(box: React.RefObject<HTMLDivElement | null>, pathname: string) {
   const places = useRef(new Map<string, number>());
@@ -76,22 +81,53 @@ function usePageScroll(box: React.RefObject<HTMLDivElement | null>, pathname: st
 
   useLayoutEffect(() => {
     const seen = places.current;
-    const top = goingBackTo.current === pathname ? (seen.get(pathname) ?? 0) : 0;
+    const keep = goingBackTo.current === pathname || TABS.has(pathname);
+    const top = keep ? (seen.get(pathname) ?? 0) : 0;
     goingBackTo.current = null;
-    // 'instant', because <body> is set to scroll smoothly.
     const scrollers = [box.current, document.body].filter((el) => el !== null);
+    // 'instant', because <body> is set to scroll smoothly.
+    const put = () => {
+      for (const el of scrollers) el.scrollTo({ top, behavior: 'instant' });
+    };
+    put();
+
+    // A page still filling in can be too short for its place at first: keep
+    // trying for a moment, until it fits or the person scrolls themselves.
+    // Meanwhile the clipped positions aren't taken as the new place.
+    let settling = top > 0;
+    let frames = 0;
+    let frame = 0;
+    const stop = () => {
+      settling = false;
+      cancelAnimationFrame(frame);
+    };
+    const settle = () => {
+      if (!settling) return;
+      const there = scrollers.some((el) => Math.abs(el.scrollTop - top) <= 1);
+      if (there || ++frames > 45) return stop();
+      put();
+      frame = requestAnimationFrame(settle);
+    };
+    if (settling) frame = requestAnimationFrame(settle);
+    const byHand = ['wheel', 'touchstart', 'keydown', 'mousedown'] as const;
+    for (const type of byHand) window.addEventListener(type, stop, { passive: true });
+
     const onScroll = (e: Event) => {
+      if (settling) return;
       const el = e.currentTarget as HTMLElement;
       seen.set(pathname, el.scrollTop);
     };
-    for (const el of scrollers) {
-      el.scrollTo({ top, behavior: 'instant' });
-      el.addEventListener('scroll', onScroll, { passive: true });
-    }
+    for (const el of scrollers) el.addEventListener('scroll', onScroll, { passive: true });
     return () => {
+      stop();
+      for (const type of byHand) window.removeEventListener(type, stop);
       for (const el of scrollers) el.removeEventListener('scroll', onScroll);
     };
   }, [box, pathname]);
+
+  return () => {
+    for (const el of [box.current, document.body]) el?.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 }
 
 interface CustomerShellProps {
@@ -111,6 +147,7 @@ export const CustomerShell: React.FC<CustomerShellProps> = ({ children }) => {
   const slots = usePageSlots();
 
   useEffect(watchCardPresses, []);
+  useEffect(watchPictures, []);
 
   // Search state
   const [searchQuery, setSearchQuery] = useState('');
@@ -119,7 +156,13 @@ export const CustomerShell: React.FC<CustomerShellProps> = ({ children }) => {
   // Track top search visibility on Home page gender selection screen
   const [isTopSearchVisible, setIsTopSearchVisible] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  usePageScroll(scrollContainerRef, pathname);
+  const toTop = usePageScroll(scrollContainerRef, pathname);
+  // Tapping the tab that is already open takes the page back to its top.
+  const topIfHere = (href: string) => (e: React.MouseEvent) => {
+    if (pathname !== href) return;
+    e.preventDefault();
+    toTop();
+  };
   // After the scroll is in place, so the picture flies to where things are.
   useEffect(() => landPicture(pathname), [pathname]);
 
@@ -368,10 +411,15 @@ export const CustomerShell: React.FC<CustomerShellProps> = ({ children }) => {
               <Link
                 key={tab.href + tab.label}
                 href={tab.href}
+                onClick={topIfHere(tab.href)}
                 className="flex items-center justify-center"
                 style={{ flex: 1, padding: '8px 0' }}
               >
-                <div className="relative flex items-center justify-center">
+                {/* Keyed on being open, so the icon pops each time its tab opens. */}
+                <div
+                  key={tab.match ? 'open' : 'closed'}
+                  className={`relative flex items-center justify-center transition-transform active:scale-90${tab.match ? ' tab-pop' : ''}`}
+                >
                   {tab.label === 'CART' && cartCount > 0 ? (
                     <div
                       className="flex items-center justify-center relative"
@@ -434,34 +482,39 @@ export const CustomerShell: React.FC<CustomerShellProps> = ({ children }) => {
           <nav className="flex flex-col gap-6">
             <Link 
               href="/" 
+              onClick={topIfHere('/')}
               className={`p-3 rounded-2xl flex items-center justify-center transition-all ${pathname === '/' ? 'text-brand' : 'text-gray-400 hover:text-brand'}`}
             >
-              <Home size={22} fill={pathname === '/' ? 'currentColor' : 'none'} strokeWidth={pathname === '/' ? 0 : 2} />
+              <Home key={String(pathname === '/')} className={pathname === '/' ? 'tab-pop' : undefined} size={22} fill={pathname === '/' ? 'currentColor' : 'none'} strokeWidth={pathname === '/' ? 0 : 2} />
             </Link>
             
             <Link 
               href="/discover" 
+              onClick={topIfHere('/discover')}
               className={`p-3 rounded-2xl flex items-center justify-center transition-all ${pathname.startsWith('/discover') ? 'text-brand' : 'text-gray-400 hover:text-brand'}`}
             >
-              <LayoutGrid size={22} fill={pathname.startsWith('/discover') ? 'currentColor' : 'none'} strokeWidth={pathname.startsWith('/discover') ? 0 : 2} />
+              <LayoutGrid key={String(pathname.startsWith('/discover'))} className={pathname.startsWith('/discover') ? 'tab-pop' : undefined} size={22} fill={pathname.startsWith('/discover') ? 'currentColor' : 'none'} strokeWidth={pathname.startsWith('/discover') ? 0 : 2} />
             </Link>
 
             <Link 
               href="/bespoke" 
+              onClick={topIfHere('/bespoke')}
               className={`p-3 rounded-2xl flex items-center justify-center transition-all ${pathname.startsWith('/bespoke') ? 'text-brand' : 'text-gray-400 hover:text-brand'}`}
             >
-              <Scissors size={22} fill={pathname.startsWith('/bespoke') ? 'currentColor' : 'none'} strokeWidth={pathname.startsWith('/bespoke') ? 0 : 2} />
+              <Scissors key={String(pathname.startsWith('/bespoke'))} className={pathname.startsWith('/bespoke') ? 'tab-pop' : undefined} size={22} fill={pathname.startsWith('/bespoke') ? 'currentColor' : 'none'} strokeWidth={pathname.startsWith('/bespoke') ? 0 : 2} />
             </Link>
 
             <Link 
               href="/wishlist" 
+              onClick={topIfHere('/wishlist')}
               className={`p-3 rounded-2xl flex items-center justify-center transition-all ${pathname === '/wishlist' ? 'text-brand' : 'text-gray-400 hover:text-brand'}`}
             >
-              <Heart size={22} fill={pathname === '/wishlist' ? 'currentColor' : 'none'} strokeWidth={pathname === '/wishlist' ? 0 : 2} />
+              <Heart key={String(pathname === '/wishlist')} className={pathname === '/wishlist' ? 'tab-pop' : undefined} size={22} fill={pathname === '/wishlist' ? 'currentColor' : 'none'} strokeWidth={pathname === '/wishlist' ? 0 : 2} />
             </Link>
 
             <Link 
               href="/cart" 
+              onClick={topIfHere('/cart')}
               className="flex items-center justify-center transition-all"
               style={{ padding: '3px' }}
             >
@@ -495,7 +548,7 @@ export const CustomerShell: React.FC<CustomerShellProps> = ({ children }) => {
                   </span>
                 </div>
               ) : (
-                <div className="p-3">
+                <div key={String(pathname === '/cart')} className={`p-3${pathname === '/cart' ? ' tab-pop' : ''}`}>
                   <ShoppingCart size={22} fill={pathname === '/cart' ? 'currentColor' : 'none'} strokeWidth={pathname === '/cart' ? 0 : 2} color={pathname === '/cart' ? 'var(--brand-fill)' : '#9CA3AF'} />
                 </div>
               )}
@@ -506,9 +559,10 @@ export const CustomerShell: React.FC<CustomerShellProps> = ({ children }) => {
           <div className="flex flex-col gap-6 items-center">
             <Link 
               href={user ? '/profile' : '/auth/login'} 
+              onClick={topIfHere('/profile')}
               className={`p-3 rounded-2xl flex items-center justify-center transition-all ${pathname === '/profile' ? 'text-brand' : 'text-gray-400 hover:text-brand'}`}
             >
-              <User size={22} fill={pathname === '/profile' ? 'currentColor' : 'none'} strokeWidth={pathname === '/profile' ? 0 : 2} />
+              <User key={String(pathname === '/profile')} className={pathname === '/profile' ? 'tab-pop' : undefined} size={22} fill={pathname === '/profile' ? 'currentColor' : 'none'} strokeWidth={pathname === '/profile' ? 0 : 2} />
             </Link>
           </div>
         </aside>
