@@ -473,3 +473,9 @@
 @media (min-width: 1024px) {
   .studio-canvas-area { padding: 0 clamp(0px, calc(1720px - 100%), 540px) 0 0; }
 }
+
+/* A product picture is flying in from its card (lib/peek.ts): hide the
+   page's own copy until it lands. */
+body.hero-landing [data-hero] {
+  visibility: hidden;
+}

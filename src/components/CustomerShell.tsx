@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { guardedLeave } from '@/lib/leave-guard';
-import { watchCardPresses } from '@/lib/peek';
+import { landPicture, watchCardPresses } from '@/lib/peek';
 import Link from 'next/link';
 import { useApp } from '@/context/AppContext';
 import { Footer } from '@/components/Footer';
@@ -120,6 +120,8 @@ export const CustomerShell: React.FC<CustomerShellProps> = ({ children }) => {
   const [isTopSearchVisible, setIsTopSearchVisible] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   usePageScroll(scrollContainerRef, pathname);
+  // After the scroll is in place, so the picture flies to where things are.
+  useEffect(() => landPicture(pathname), [pathname]);
 
   useEffect(() => {
     if (pathname !== '/') {
@@ -272,7 +274,7 @@ export const CustomerShell: React.FC<CustomerShellProps> = ({ children }) => {
 
         {/* ── Mobile Content ── */}
         <main className="flex-1 overflow-y-auto hide-scrollbar" style={{ paddingBottom: isStudio || isVendorPage ? '0' : isSearchPage ? '140px' : '72px' }}>
-          <div style={{ padding: isStudio || isVendorPage ? '0' : '24px 20px 20px 20px' }}>
+          <div style={{ padding: isStudio || isVendorPage ? '0' : '24px 20px 20px 20px' }} data-page>
             {slots.mobile && children}
           </div>
           {!isSearchPage && !isStudio && !isVendorPage && (
@@ -518,7 +520,7 @@ export const CustomerShell: React.FC<CustomerShellProps> = ({ children }) => {
           style={{ background: 'var(--bg-surface)', ...(isVendorPage ? {} : { borderColor: 'var(--border-glass)' }) }}
         >
           <main className={`flex-1 flex flex-col w-full h-full min-h-min ${isStudio ? 'overflow-hidden' : ''}`} style={{ padding: isStudio || isVendorPage ? '0' : '40px' }}>
-            <div className="flex-1 flex flex-col">
+            <div className="flex-1 flex flex-col" data-page>
               {slots.desktop && children}
             </div>
             {!isSearchPage && !isStudio && !isVendorPage && (

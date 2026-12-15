@@ -1344,6 +1344,7 @@ export default function ProductDetailsPage({ productKey }: { productKey: string 
             {/* Main Image */}
             <div
               ref={imageContainerRef}
+              data-hero
               className="relative overflow-hidden select-none"
               style={{
                 aspectRatio: '3 / 4',

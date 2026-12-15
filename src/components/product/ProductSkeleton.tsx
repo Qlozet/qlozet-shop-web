@@ -20,6 +20,7 @@ export function ProductSkeleton() {
         style={{ maxWidth: '1200px', margin: '0 auto' }}
       >
         <div
+          data-hero
           className={image ? undefined : 'animate-pulse'}
           style={{
             aspectRatio: '3 / 4',
