@@ -9,6 +9,7 @@ import { useApp, cartLineId } from '@/context/AppContext';
 import { useCurrency } from '@/context/CurrencyContext';
 import { useCheckout } from '@/hooks/useCheckout';
 import { useWallet } from '@/hooks/useWallet';
+import { useCardOnly } from '@/hooks/useSettlementMode';
 import { api } from '@/lib/api';
 import { CancellationNotice } from '@/components/CancellationNotice';
 import { CourierPicker } from '@/components/checkout/CourierPicker';
@@ -215,6 +216,8 @@ export default function CheckoutPage() {
     silentRefresh,
   } = useWallet();
   const [topUp, setTopUp] = useState<'idle' | 'opening' | 'waiting' | 'pending'>('idle');
+  // Split mode: the wallet can't be topped up, so a short wallet means card.
+  const cardOnly = useCardOnly();
 
   // Processing
   const [isProcessing, setIsProcessing] = useState(false);
@@ -744,7 +747,7 @@ export default function CheckoutPage() {
               })}
             </div>
 
-            {walletShort && (
+            {walletShort && !(cardOnly && walletBalance <= 0) && (
               <div
                 className="flex flex-col gap-2"
                 style={{ padding: '12px 14px', borderRadius: '12px', border: '1px solid var(--border-glass)', background: 'var(--bg-surface-elevated)', marginBottom: '16px' }}
@@ -754,7 +757,9 @@ export default function CheckoutPage() {
                     ? 'Finish paying in the Paystack window. Your order is placed from your wallet as soon as the payment is confirmed.'
                     : topUp === 'pending'
                       ? 'Payment received, we’re still confirming it. In a minute, tap Check again and choose Pay with Wallet.'
-                      : `Your wallet is ${fmtMoney(walletShortfall)} short for this order. Top it up and pay in one go, or pay by card.`}
+                      : cardOnly
+                        ? `Your wallet is ${fmtMoney(walletShortfall)} short for this order, so please pay by card.`
+                        : `Your wallet is ${fmtMoney(walletShortfall)} short for this order. Top it up and pay in one go, or pay by card.`}
                 </p>
                 {topUp === 'pending' && (
                   <button
@@ -768,7 +773,7 @@ export default function CheckoutPage() {
                     Check again
                   </button>
                 )}
-                {(topUp === 'idle' || topUp === 'opening') && (
+                {!cardOnly && (topUp === 'idle' || topUp === 'opening') && (
                   <button
                     type="button"
                     onClick={handleTopUpAndPay}

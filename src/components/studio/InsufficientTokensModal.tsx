@@ -6,6 +6,7 @@ import { X, Wallet, ArrowRight, AlertTriangle, Loader2, CheckCircle2 } from 'luc
 import { TokenIcon } from '../icons/TokenIcon';
 import { useWallet } from '@/hooks/useWallet';
 import { useTokenPacks } from '@/hooks/useTokenPacks';
+import { useCardOnly } from '@/hooks/useSettlementMode';
 
 interface InsufficientTokensModalProps {
   isOpen: boolean;
@@ -28,7 +29,10 @@ export const InsufficientTokensModal: React.FC<InsufficientTokensModalProps> = (
   purpose = 'generate a design',
   actionLabel = 'Generate Now',
 }) => {
-  const { walletBalance, purchaseTokens, fundWallet, silentRefresh } = useWallet();
+  const { walletBalance, purchaseTokens, fundWallet, buyTokensByCard, silentRefresh } = useWallet();
+  // Split mode: the wallet can't be topped up, so a pack the wallet can't
+  // cover is paid by card instead.
+  const cardOnly = useCardOnly();
   const { packs: allPacks, loading: loadingPrice } = useTokenPacks(isOpen);
 
   const deficit = Math.max(0, cost - balance);
@@ -68,6 +72,22 @@ export const InsufficientTokensModal: React.FC<InsufficientTokensModalProps> = (
         setStep('success');
       } else {
         setError('Purchase failed. Please try again.');
+        setStep('confirm');
+      }
+    } else if (cardOnly) {
+      setStep('funding');
+      const result = await buyTokensByCard(selected.id);
+      if (result.status === 'redirected') return; // back via /payment/verify
+      if (result.status === 'success') {
+        await silentRefresh();
+        setStep('success');
+      } else if (result.status === 'cancelled') {
+        setStep('confirm');
+      } else if (result.status === 'pending') {
+        setError('Payment received. We’re still confirming it; your tokens will appear in a minute.');
+        setStep('confirm');
+      } else {
+        setError('The card payment did not go through. Please try again.');
         setStep('confirm');
       }
     } else {
@@ -283,7 +303,9 @@ export const InsufficientTokensModal: React.FC<InsufficientTokensModalProps> = (
               </div>
               {!hasEnoughWallet && (
                 <div style={{ fontSize: '11px', color: '#F59E0B', fontWeight: 600, background: 'rgba(245,158,11,0.08)', padding: '8px 12px', borderRadius: '8px' }}>
-                  Your wallet balance is low. You&apos;ll be redirected to fund your wallet.
+                  {cardOnly
+                    ? 'Your wallet doesn’t cover this pack, so you’ll pay by card.'
+                    : <>Your wallet balance is low. You&apos;ll be redirected to fund your wallet.</>}
                 </div>
               )}
             </div>
@@ -325,7 +347,7 @@ export const InsufficientTokensModal: React.FC<InsufficientTokensModalProps> = (
                 {hasEnoughWallet ? (
                   <>Buy {selected?.name ?? 'pack'}</>
                 ) : (
-                  <>Fund & Buy</>
+                  <>{cardOnly ? 'Pay by card' : 'Fund & Buy'}</>
                 )}
               </button>
             </div>
@@ -343,10 +365,10 @@ export const InsufficientTokensModal: React.FC<InsufficientTokensModalProps> = (
             </div>
             <div>
               <p style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)' }}>
-                {step === 'funding' ? 'Funding Wallet...' : 'Purchasing Tokens...'}
+                {step === 'funding' ? (cardOnly ? 'Paying by card...' : 'Funding Wallet...') : 'Purchasing Tokens...'}
               </p>
               <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                {step === 'funding' ? 'Complete payment in the new tab' : 'This will take a moment'}
+                {step === 'funding' ? 'Finish paying in the payment window' : 'This will take a moment'}
               </p>
             </div>
           </div>
