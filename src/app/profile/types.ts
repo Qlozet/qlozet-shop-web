@@ -134,7 +134,9 @@ export type TailoringMeta = Record<
 export const TAILORING_LABELS: Record<string, string> = {
   inseam: 'Inside Leg (Inseam)',
   outseam: 'Outside Leg (Outseam)',
-  sleeve_length: 'Sleeve Length',
+  // Two different lengths, about 20 cm apart: never label either just "Sleeve".
+  sleeve_length: 'Sleeve (Neck to Wrist)',
+  shoulder_to_wrist: 'Sleeve (Shoulder to Wrist)',
   shoulder_width: 'Shoulder Width (seam to seam)',
   across_back: 'Across Back',
   nape_to_waist: 'Back Length (Nape–Waist)',
