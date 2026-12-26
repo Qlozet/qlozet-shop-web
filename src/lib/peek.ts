@@ -30,6 +30,9 @@ const STORE_PATH = /^\/(?:s|vendor)\/([^/]+)$/;
 
 let last: { path: string; image: string } | null = null;
 
+/** Where the pressed card's picture was, so Back can find that same card again. */
+let pressedAt: { path: string; box: Box } | null = null;
+
 /** The picture of the product just pressed, if `path` is where it leads. */
 export function peekImage(path: string): string | null {
   return last?.path === path ? last.image : null;
@@ -87,7 +90,17 @@ const shown = (el: Element) => {
   return r.width > 0 && r.height > 0;
 };
 
-const onScreen = (b: Box) => b.top < window.innerHeight && b.top + b.height > 0 && b.width > 0;
+// Rows scroll sideways too, so a card off to the left or right is not on screen.
+const onScreen = (b: Box) =>
+  b.top < window.innerHeight && b.top + b.height > 0 &&
+  b.left < window.innerWidth && b.left + b.width > 0 && b.width > 0;
+
+/** At least this share of the box is in view (a card just peeking in is not a home). */
+const inView = (b: Box, share: number) => {
+  const w = Math.min(b.left + b.width, window.innerWidth) - Math.max(b.left, 0);
+  const h = Math.min(b.top + b.height, window.innerHeight) - Math.max(b.top, 0);
+  return w > 0 && h > 0 && w * h >= share * b.width * b.height;
+};
 
 const stillMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -333,14 +346,25 @@ function landStore(t: Trip) {
 
 /** Back: send the picture home into the card that opened it, if in view. */
 function goHome(back: { path: string; image: string; from: Box; fit: Fit }): boolean {
-  const link = visibleIn(`a[href="${CSS.escape(back.path)}"]`);
-  if (!link) return false;
-  const img =
-    back.fit === 'contain' ? logoIn(link, storeLook(back.path)?.logo) : link.querySelector('img');
-  if (!img) return false;
-  const frame = pictureFrame(img, link) as HTMLElement;
+  // The same product can be on the page more than once (the banner, a store
+  // tile, a row card): go to the copy in view nearest where the pressed card
+  // was, not just the first.
+  const near = pressedAt?.path === back.path ? pressedAt.box : null;
+  const away = (b: Box) => (near ? Math.abs(b.top - near.top) + Math.abs(b.left - near.left) : 0);
+  const home = [...document.querySelectorAll(`a[href="${CSS.escape(back.path)}"]`)]
+    .filter(shown)
+    .flatMap((link) => {
+      const img =
+        back.fit === 'contain' ? logoIn(link, storeLook(back.path)?.logo) : link.querySelector('img');
+      if (!img) return [];
+      const frame = pictureFrame(img, link) as HTMLElement;
+      const box = boxOf(frame);
+      return inView(box, 0.4) ? [{ img, frame, gap: away(box) }] : [];
+    })
+    .sort((a, b) => a.gap - b.gap)[0];
+  if (!home) return false;
+  const { img, frame } = home;
   const to = boxOf(frame);
-  if (!onScreen(to)) return false;
   const hide = (on: boolean) => {
     frame.style.visibility = on ? 'hidden' : '';
   };
@@ -396,6 +420,7 @@ function onPress(e: MouseEvent) {
       logo: look?.logo ?? null,
     };
     trip = moving ? opened : null;
+    pressedAt = opened.from ? { path: link.pathname, box: opened.from } : null;
     return;
   }
 
@@ -422,6 +447,7 @@ function onPress(e: MouseEvent) {
       }
     : null;
   trip = moving ? opened : null;
+  pressedAt = opened?.from ? { path: link.pathname, box: opened.from } : null;
 
   if (!new URLSearchParams(link.search).has('preview')) {
     startLoading(`/products/${decodeURIComponent(key)}`);
