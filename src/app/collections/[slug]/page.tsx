@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import { api } from '@/lib/api';
+import { useRemembered } from '@/lib/remembered';
 import { ProductListPage } from '@/components/ProductListPage';
 import type { ApiProduct } from '@/lib/api-types';
 
@@ -14,15 +15,21 @@ export default function CollectionPage() {
   const params = useParams();
   const slug = Array.isArray(params?.slug) ? params.slug[0] : (params?.slug as string | undefined);
 
-  const [title, setTitle] = useState('Collection');
-  const [subtitle, setSubtitle] = useState<string | undefined>(undefined);
-  const [products, setProducts] = useState<ApiProduct[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Remembered per collection, like the data hooks: Back shows the list at
+  // once (so a product's picture can fly home into its card) while a fresh
+  // copy loads quietly.
+  type Shown = { title: string; subtitle?: string; products: ApiProduct[]; loaded: boolean };
+  const [shown, setShown] = useRemembered<Shown>(`collection:${slug ?? ''}`, {
+    title: 'Collection',
+    products: [],
+    loaded: false,
+  });
+  const { title, subtitle, products } = shown;
+  const loading = !shown.loaded;
 
   useEffect(() => {
     if (!slug) return;
     let alive = true;
-    setLoading(true);
     api
       .get(`/collections/platform/${slug}`, { params: { limit: 40 } })
       .then((res) => {
@@ -30,20 +37,20 @@ export default function CollectionPage() {
         const body = res.data?.data ?? res.data;
         const collection = body?.collection ?? body;
         const prods = body?.products?.data ?? body?.products ?? collection?.products ?? [];
-        setTitle(collection?.title || collection?.name || 'Collection');
-        setSubtitle(collection?.description || undefined);
-        setProducts(Array.isArray(prods) ? prods : []);
+        setShown({
+          title: collection?.title || collection?.name || 'Collection',
+          subtitle: collection?.description || undefined,
+          products: Array.isArray(prods) ? prods : [],
+          loaded: true,
+        });
       })
       .catch(() => {
-        if (alive) setProducts([]);
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
+        if (alive) setShown((prev) => ({ ...prev, products: prev.loaded ? prev.products : [], loaded: true }));
       });
     return () => {
       alive = false;
     };
-  }, [slug]);
+  }, [slug, setShown]);
 
   return (
     <ProductListPage

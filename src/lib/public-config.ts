@@ -11,6 +11,11 @@ export interface PublicConfig {
   max_quote_vendors_per_design: number;
   /** Days a vendor has to ship an item with no making time of its own. */
   default_turnaround_days: number;
+  /**
+   * 'split': stores are paid at the sale, so shoppers pay by card, buy tokens
+   * by card and can't add money to the wallet. 'wallet': the old way.
+   */
+  settlement_mode: 'wallet' | 'split';
 }
 
 export const PUBLIC_CONFIG_DEFAULTS: PublicConfig = {
@@ -18,6 +23,7 @@ export const PUBLIC_CONFIG_DEFAULTS: PublicConfig = {
   delivery_transit_max_days: 5,
   max_quote_vendors_per_design: 5,
   default_turnaround_days: 3,
+  settlement_mode: 'wallet',
 };
 
 let cached: Promise<PublicConfig> | null = null;
@@ -49,7 +55,8 @@ export function fetchPublicConfig(): Promise<PublicConfig> {
             d?.default_turnaround_days,
             PUBLIC_CONFIG_DEFAULTS.default_turnaround_days,
           ),
-        };
+          settlement_mode: d?.settlement_mode === 'split' ? 'split' : 'wallet',
+        } as PublicConfig;
       })
       .catch(() => PUBLIC_CONFIG_DEFAULTS);
   }

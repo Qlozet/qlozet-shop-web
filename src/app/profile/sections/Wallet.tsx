@@ -12,6 +12,8 @@ import { useWallet } from '@/hooks/useWallet';
 import { api } from '@/lib/api';
 import { useCurrency } from '@/context/CurrencyContext';
 import { WalletSkeleton } from '../components/Skeleton';
+import { useCardOnly } from '@/hooks/useSettlementMode';
+import RefundsList from '../components/RefundsList';
 
 // ─── Token packs ──────────────────────────────────────────────
 // The packs are set by the admin (GET /token/packs) and priced by the
@@ -61,7 +63,11 @@ export default function WalletSection({ activeSection, setActiveSection }: Walle
     refresh,
     fundWallet,
     purchaseTokens,
+    buyTokensByCard,
   } = useWallet();
+  // Split mode: no wallet top-ups; a pack the wallet can't cover is paid by
+  // card. Money already in the wallet can still be spent.
+  const cardOnly = useCardOnly();
 
   // The wallet is a ₦-denominated account — its balance and transactions stay
   // in ₦ (converting a ledger at a floating rate would make funds appear to
@@ -278,6 +284,7 @@ export default function WalletSection({ activeSection, setActiveSection }: Walle
     const price = selected?.price_ngn ?? 0;
     const SelectedIcon = look.icon;
     const hasEnough = Boolean(selected) && walletBalance >= price;
+    const payByCard = cardOnly && !hasEnough;
 
     return (
       <div className="animate-fade-in flex flex-col" style={{ gap: '24px' }}>
@@ -300,12 +307,15 @@ export default function WalletSection({ activeSection, setActiveSection }: Walle
                 <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>
                   {selected ? `${selected.name} · ${selected.total_tokens.toLocaleString()} tokens` : '—'}
                 </span>
-                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Deducted from wallet</span>
+                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                  {payByCard ? 'Paid by card' : 'Deducted from wallet'}
+                </span>
               </div>
             </div>
             <span style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)' }}>₦{price.toLocaleString()}</span>
           </div>
 
+          {!payByCard && (
           <div className="flex flex-col" style={{ marginTop: '24px', paddingTop: '20px', borderTop: '1px dashed var(--border-glass)', gap: '12px' }}>
             <div className="flex justify-between items-center text-[13px]">
               <span style={{ color: 'var(--text-secondary)' }}>Wallet Balance</span>
@@ -322,10 +332,11 @@ export default function WalletSection({ activeSection, setActiveSection }: Walle
               </span>
             </div>
           </div>
+          )}
         </div>
 
         {/* Insufficient balance warning */}
-        {!hasEnough && (
+        {!hasEnough && !payByCard && (
           <div className="flex items-center" style={{ padding: '14px 18px', borderRadius: '12px', background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.15)', gap: '10px' }}>
             <AlertCircle size={16} color="#EF4444" />
             <span style={{ fontSize: '12px', color: '#EF4444', fontWeight: 600 }}>
@@ -348,22 +359,34 @@ export default function WalletSection({ activeSection, setActiveSection }: Walle
             setPreBalanceWallet(walletBalance);
             if (!selected) return;
             setPurchasedTokens(selected.total_tokens);
+            if (payByCard) {
+              const result = await buyTokensByCard(selected.id);
+              if (result.status === 'success') {
+                if (result.tokensAdded) setPurchasedTokens(result.tokensAdded);
+                setActiveSection('token-purchase-success');
+              }
+              return;
+            }
             const ok = await purchaseTokens(selected.id);
             if (ok) setActiveSection('token-purchase-success');
           }}
-          disabled={isPurchasing || !hasEnough}
+          disabled={isPurchasing || (!hasEnough && !payByCard)}
           className="w-full flex items-center justify-center transition-all hover:opacity-90 active:scale-[0.98]"
           style={{
             padding: '16px', borderRadius: '12px',
-            background: isPurchasing || !hasEnough ? 'var(--bg-surface-elevated)' : 'var(--brand-fill)',
+            background: isPurchasing || (!hasEnough && !payByCard) ? 'var(--bg-surface-elevated)' : 'var(--brand-fill)',
             color: 'var(--brand-fill-text)', fontSize: '13px', fontWeight: 800,
             textTransform: 'uppercase', letterSpacing: '0.06em',
-            border: 'none', cursor: isPurchasing || !hasEnough ? 'not-allowed' : 'pointer',
+            border: 'none', cursor: isPurchasing || (!hasEnough && !payByCard) ? 'not-allowed' : 'pointer',
             gap: '8px', marginTop: '12px',
           }}
         >
           {isPurchasing && <Loader2 size={16} className="animate-spin" />}
-          {isPurchasing ? 'Processing...' : `Confirm · ₦${price.toLocaleString()}`}
+          {isPurchasing
+            ? 'Processing...'
+            : payByCard
+              ? `Pay ₦${price.toLocaleString()} by card`
+              : `Confirm · ₦${price.toLocaleString()}`}
         </button>
       </div>
     );
@@ -413,6 +436,37 @@ export default function WalletSection({ activeSection, setActiveSection }: Walle
   // ═══════════════════════════════════════════════════════════════
   //  FUND WALLET (Paystack)
   // ═══════════════════════════════════════════════════════════════
+  if (activeSection === 'fund-wallet' && cardOnly) {
+    return (
+      <div className="animate-fade-in flex flex-col" style={{ gap: '20px' }}>
+        <div style={{ ...cardStyle, padding: '32px' }}>
+          <div className="flex flex-col" style={{ gap: '8px' }}>
+            <span style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)' }}>Adding money is no longer available</span>
+            <span style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+              Pay by card at checkout, and buy tokens by card from the token packs. Money already in your wallet can still be spent.
+            </span>
+          </div>
+          <div className="flex" style={{ gap: '10px', marginTop: '20px' }}>
+            <button
+              onClick={() => setActiveSection('buy-tokens')}
+              className="transition-all hover:opacity-90 active:scale-95"
+              style={{ padding: '12px 20px', borderRadius: '10px', background: 'var(--brand-fill)', color: 'var(--brand-fill-text)', fontSize: '12px', fontWeight: 800, border: 'none', cursor: 'pointer' }}
+            >
+              Buy tokens
+            </button>
+            <button
+              onClick={() => setActiveSection('wallet')}
+              className="transition-all hover:opacity-90 active:scale-95"
+              style={{ padding: '12px 20px', borderRadius: '10px', background: 'transparent', color: 'var(--text-primary)', fontSize: '12px', fontWeight: 700, border: '1px solid var(--border-glass)', cursor: 'pointer' }}
+            >
+              Back to wallet
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (activeSection === 'fund-wallet') {
     return (
       <div className="animate-fade-in flex flex-col" style={{ gap: '20px' }}>
@@ -566,9 +620,11 @@ export default function WalletSection({ activeSection, setActiveSection }: Walle
             <WalletIcon size={28} color="var(--brand-brown)" strokeWidth={1.5} />
             <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>My Wallet</h3>
             <div className="flex items-center" style={{ gap: '10px' }}>
-              <button onClick={() => setActiveSection('fund-wallet')} className="transition-all hover:opacity-90 active:scale-95" style={{ padding: '10px 24px', borderRadius: '8px', background: 'var(--brand-fill)', color: 'var(--brand-fill-text)', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', border: 'none', cursor: 'pointer' }}>
-                Fund Wallet
-              </button>
+              {!cardOnly && (
+                <button onClick={() => setActiveSection('fund-wallet')} className="transition-all hover:opacity-90 active:scale-95" style={{ padding: '10px 24px', borderRadius: '8px', background: 'var(--brand-fill)', color: 'var(--brand-fill-text)', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', border: 'none', cursor: 'pointer' }}>
+                  Fund Wallet
+                </button>
+              )}
               <button onClick={() => setActiveSection('buy-tokens')} className="flex items-center transition-all hover:opacity-90 active:scale-95" style={{ padding: '10px 24px', borderRadius: '8px', background: 'transparent', color: 'var(--brand-brown)', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', border: '1.5px solid var(--brand-brown)', cursor: 'pointer', gap: '6px' }}>
                 <Sparkles size={13} strokeWidth={2} /> Buy Tokens
               </button>
@@ -605,6 +661,9 @@ export default function WalletSection({ activeSection, setActiveSection }: Walle
           </div>
         </div>
       </div>
+
+      {/* Refunds: where each one went (card, wallet, or a bank transfer). */}
+      <RefundsList />
 
       {/* Transaction History */}
       {transactions.length > 0 ? (() => {

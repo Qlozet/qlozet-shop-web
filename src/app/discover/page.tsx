@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Store } from 'lucide-react';
 import { GenderToggle } from '@/components/GenderToggle';
@@ -18,6 +18,7 @@ import { useVendors } from '@/hooks/useVendors';
 import { usePersonalizedFeed, useTrendingProducts } from '@/hooks/useRecommendations';
 import { useBespokeDesigns } from '@/hooks/useBespokeDesigns';
 import { api } from '@/lib/api';
+import { useRemembered } from '@/lib/remembered';
 import { productHref } from '@/lib/product-link';
 import type { ApiFeedItem, ApiProduct } from '@/lib/api-types';
 import { getProductImage, getProductTaxonomy } from '@/lib/api-types';
@@ -59,9 +60,11 @@ export default function DiscoverPage() {
   // templates. Both matched to the toggle.
   const designGender = gender === 'male' ? 'men' : 'women';
   const { designs: myDesigns, isLoading: myDesignsLoading } = useBespokeDesigns();
-  const [templates, setTemplates] = useState<
+  // Remembered, like the data hooks above: Back shows the page at once, so a
+  // product's picture can fly home into its card.
+  const [templates, setTemplates] = useRemembered<
     { _id: string; name: string; category: string; gender?: string; design_images?: string[] }[] | null
-  >(null);
+  >('discover:templates', null);
   useEffect(() => {
     let cancelled = false;
     api
@@ -74,7 +77,7 @@ export default function DiscoverPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [setTemplates]);
 
   const cardsLoading =
     clothingQ.loading || accessoryQ.loading || fabricQ.loading || newQ.loading ||

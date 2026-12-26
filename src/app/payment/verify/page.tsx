@@ -7,7 +7,7 @@ import { Check, X, Loader2 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { api } from '@/lib/api';
 import { useApp } from '@/context/AppContext';
-import { PENDING_TOPUP_KEY } from '@/hooks/useWallet';
+import { PENDING_TOPUP_KEY, PENDING_TOKENS_KEY, confirmTokenCheckout } from '@/hooks/useWallet';
 
 // ═══════════════════════════════════════════════════════════════
 //  Single payment confirmation page.
@@ -54,6 +54,12 @@ function PaymentVerifyInner() {
   // A wallet top-up that went out to Flutterwave (Paystack ones stay on the
   // wallet page in its popup): not a cart checkout either.
   const [walletTopUp, setWalletTopUp] = useState(false);
+  // A token pack bought by card that went out to Flutterwave. Read once at
+  // first render: the polling effect below needs it before it starts.
+  const [tokenPurchase] = useState(
+    () => typeof window !== 'undefined' && sessionStorage.getItem(PENDING_TOKENS_KEY) === '1',
+  );
+  const [tokensAdded, setTokensAdded] = useState(0);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -74,6 +80,18 @@ function PaymentVerifyInner() {
     let cancelled = false;
     let attempts = 0;
     const maxAttempts = 10;
+
+    if (tokenPurchase) {
+      confirmTokenCheckout(reference).then((r) => {
+        if (cancelled) return;
+        setTokensAdded(r.tokensAdded);
+        setStatus(r.status === 'success' ? 'success' : 'failed');
+      });
+      return () => {
+        cancelled = true;
+        clearTimeout(slowTimer);
+      };
+    }
 
     const poll = async () => {
       try {
@@ -109,7 +127,7 @@ function PaymentVerifyInner() {
       cancelled = true;
       clearTimeout(slowTimer);
     };
-  }, [reference, closedWithoutPaying]);
+  }, [reference, closedWithoutPaying, tokenPurchase]);
 
   // On confirmed payment: clear the stashed reservation id, celebrate once, and
   // — for a checkout payment (not a reservation) — clear the cart that survived
@@ -121,9 +139,10 @@ function PaymentVerifyInner() {
     sessionStorage.removeItem('pending_claim_reservation_id');
     sessionStorage.removeItem('pending_bespoke_payment');
     sessionStorage.removeItem(PENDING_TOPUP_KEY);
+    sessionStorage.removeItem(PENDING_TOKENS_KEY);
     // Only a CART checkout clears the cart — reservation fees, guest fabric
     // claims and bespoke payments are standalone and must not wipe a cart.
-    if (!reservationId && !claimReservationId && !bespokePayment && !walletTopUp) {
+    if (!reservationId && !claimReservationId && !bespokePayment && !walletTopUp && !tokenPurchase) {
       clearCart();
       sessionStorage.removeItem('qlozet_checkout_preview');
     }
@@ -133,7 +152,7 @@ function PaymentVerifyInner() {
       origin: { y: 0.55 },
       colors: [BROWN, '#8A5A2B', '#D4AF37', GOOD, '#FFFFFF'],
     });
-  }, [status, reservationId, claimReservationId, bespokePayment, walletTopUp, clearCart]);
+  }, [status, reservationId, claimReservationId, bespokePayment, walletTopUp, tokenPurchase, clearCart]);
 
   return (
     <div
@@ -166,7 +185,11 @@ function PaymentVerifyInner() {
                 {claimReservationId ? (
                   <PrimaryLink href={`/reserve/${claimReservationId}`}>Back to reservation</PrimaryLink>
                 ) : (
+                  tokenPurchase ? (
+                  <PrimaryLink href="/profile?tab=wallet">Back to wallet</PrimaryLink>
+                ) : (
                   <PrimaryLink href="/cart">Back to cart</PrimaryLink>
+                )
                 )}
                 <GhostLink href="/profile?tab=orders">View orders</GhostLink>
               </Actions>
@@ -188,7 +211,11 @@ function PaymentVerifyInner() {
               {claimReservationId ? (
                 <PrimaryLink href={`/reserve/${claimReservationId}`}>Back to reservation</PrimaryLink>
               ) : (
-                <PrimaryLink href="/cart">Back to cart</PrimaryLink>
+                tokenPurchase ? (
+                  <PrimaryLink href="/profile?tab=wallet">Back to wallet</PrimaryLink>
+                ) : (
+                  <PrimaryLink href="/cart">Back to cart</PrimaryLink>
+                )
               )}
               <GhostLink href="/">Home</GhostLink>
             </Actions>
@@ -202,7 +229,11 @@ function PaymentVerifyInner() {
             </Badge>
             <Heading>Payment confirmed</Heading>
             <Body>
-              {walletTopUp
+              {tokenPurchase
+                ? tokensAdded > 0
+                  ? `${tokensAdded.toLocaleString()} tokens added to your account.`
+                  : 'Your tokens have been added to your account.'
+                : walletTopUp
                 ? 'Your wallet has been topped up.'
                 : reservationId
                 ? 'Your fabric reservation is active. Share the link with your guests.'
@@ -216,7 +247,7 @@ function PaymentVerifyInner() {
             </Body>
             {reference && <Ref value={reference} />}
             <Actions>
-              {walletTopUp ? (
+              {walletTopUp || tokenPurchase ? (
                 <PrimaryLink href="/profile?tab=wallet">Back to wallet</PrimaryLink>
               ) : reservationId ? (
                 <PrimaryLink href={`/reserve/${reservationId}`}>View reservation</PrimaryLink>
@@ -245,7 +276,11 @@ function PaymentVerifyInner() {
               {claimReservationId ? (
                 <PrimaryLink href={`/reserve/${claimReservationId}`}>Back to reservation</PrimaryLink>
               ) : (
-                <PrimaryLink href="/cart">Back to cart</PrimaryLink>
+                tokenPurchase ? (
+                  <PrimaryLink href="/profile?tab=wallet">Back to wallet</PrimaryLink>
+                ) : (
+                  <PrimaryLink href="/cart">Back to cart</PrimaryLink>
+                )
               )}
               <GhostLink href="/">Home</GhostLink>
             </Actions>

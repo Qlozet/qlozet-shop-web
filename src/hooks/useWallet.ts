@@ -13,6 +13,45 @@ export type TopUpOutcome = 'success' | 'cancelled' | 'failed' | 'pending' | 'red
 /** Marks a top-up for /payment/verify, so it says "wallet" and links back. */
 export const PENDING_TOPUP_KEY = 'pending_wallet_topup';
 
+/** Marks a card token purchase for /payment/verify (Flutterwave round trip). */
+export const PENDING_TOKENS_KEY = 'pending_token_purchase';
+
+/** How a card token purchase ended, and how many tokens it gave. */
+export interface CardTokenOutcome {
+  status: TopUpOutcome;
+  reference?: string;
+  tokensAdded?: number;
+}
+
+/**
+ * Check a card token purchase (GET /token/checkout/:reference). The server
+ * confirms the charge with the provider and gives the tokens once. Polls a
+ * few times because the provider can lag a moment.
+ */
+export async function confirmTokenCheckout(
+  reference: string,
+  maxAttempts = 10,
+): Promise<{ status: 'success' | 'failed' | 'pending'; tokensAdded: number }> {
+  for (let i = 0; i < maxAttempts; i++) {
+    try {
+      const res = await api.get(`/token/checkout/${encodeURIComponent(reference)}`);
+      const data = res?.data?.data ?? res?.data;
+      if (data?.status === 'success') {
+        await fetchAll(true);
+        return { status: 'success', tokensAdded: Number(data.tokens_added) || 0 };
+      }
+      if (data?.status === 'failed' || data?.status === 'reversed') {
+        return { status: 'failed', tokensAdded: 0 };
+      }
+    } catch (err) {
+      // Not this shopper's purchase: stop rather than spin.
+      if ((err as { response?: { status?: number } })?.response?.status === 404) return { status: 'failed', tokensAdded: 0 };
+    }
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+  }
+  return { status: 'pending', tokensAdded: 0 };
+}
+
 // ─── Backend types ────────────────────────────────────────────
 export interface WalletTransaction {
   _id: string;
@@ -283,6 +322,61 @@ export function useWallet() {
     }
   }, []);
 
+  // ─── Buy a token pack by card ───────────────────────────────
+  // Used when the wallet can't pay (split mode). Paystack opens its popup
+  // here; Flutterwave leaves for its page and comes back to /payment/verify.
+  const buyTokensByCard = useCallback(async (
+    packId: string,
+  ): Promise<CardTokenOutcome> => {
+    setIsPurchasing(true);
+    setError(null);
+    let reference: string | undefined;
+    let accessCode: string | undefined;
+    let authUrl: string | undefined;
+    try {
+      const res = await api.post('/token/customer/checkout', { pack_id: packId });
+      reference = findKey(res?.data, 'reference');
+      accessCode = findKey(res?.data, 'access_code');
+      authUrl = findKey(res?.data, 'authorization_url');
+      if (!reference || (!accessCode && !authUrl)) throw new Error('Could not start the payment');
+    } catch (err) {
+      const e = err as { response?: { data?: { message?: string } }; message?: string };
+      setError(e?.response?.data?.message || e?.message || 'Could not start the payment');
+      setIsPurchasing(false);
+      return { status: 'failed' };
+    }
+
+    if (!accessCode) {
+      sessionStorage.setItem(PENDING_TOKENS_KEY, '1');
+      window.location.assign(authUrl!);
+      return { status: 'redirected', reference };
+    }
+
+    const ref = reference;
+    const result = await new Promise<CardTokenOutcome>((resolve) => {
+      openPaystackModal({
+        accessCode: accessCode!,
+        onSuccess: () => {
+          confirmTokenCheckout(ref).then((r) =>
+            resolve({ status: r.status, reference: ref, tokensAdded: r.tokensAdded }),
+          );
+        },
+        onClose: () => resolve({ status: 'cancelled', reference: ref }),
+        onError: (message) => {
+          setError(message || 'Payment could not be completed');
+          resolve({ status: 'failed', reference: ref });
+        },
+      });
+    });
+    setIsPurchasing(false);
+    if (result.status === 'pending') {
+      setError('Payment received. We’re still confirming it; your tokens will appear shortly.');
+    } else if (result.status === 'failed') {
+      setError((e) => e ?? 'The payment didn’t go through. Try again or use another card.');
+    }
+    return result;
+  }, []);
+
   return {
     walletBalance: _cache.walletBalance,
     tokenBalance: _cache.tokenBalance,
@@ -297,5 +391,6 @@ export function useWallet() {
     fundWallet,
     confirmTopUp,
     purchaseTokens,
+    buyTokensByCard,
   };
 }
