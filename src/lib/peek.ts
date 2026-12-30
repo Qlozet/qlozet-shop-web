@@ -238,6 +238,108 @@ function openOutOf(card: Box) {
   );
 }
 
+// ─── The page being left ──────────────────────────────────────
+
+// The router swaps the old page out the moment the address changes, which
+// cut straight to a blank page under the flying picture. Instead a still
+// copy of the old page stays on top and dissolves as the new page comes in.
+// Under the bars (z-40/50), so they never blink; under the picture (45).
+let leaving: {
+  el: HTMLDivElement;
+  /** The copy's version of the pressed picture, hidden once the real one flies. */
+  picture: HTMLElement | null;
+  giveUp: ReturnType<typeof setTimeout>;
+} | null = null;
+
+function scrollerOf(el: Element): HTMLElement | null {
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const oy = getComputedStyle(p).overflowY;
+    if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+  }
+  return null;
+}
+
+function dropOldPage() {
+  if (!leaving) return;
+  clearTimeout(leaving.giveUp);
+  leaving.el.remove();
+  leaving = null;
+}
+
+/** Keep a still copy of the page on top, without the picture that is about to fly. */
+function holdOldPage(picture: Element | null) {
+  dropOldPage();
+  const page = visibleIn('[data-page]');
+  if (!page) return;
+  const scroller = scrollerOf(page);
+  const clip = scroller?.getBoundingClientRect() ?? new DOMRect(0, 0, window.innerWidth, window.innerHeight);
+  const top = Math.max(clip.top, 0);
+  const left = Math.max(clip.left, 0);
+  const css = scroller ? getComputedStyle(scroller) : null;
+  const fill = css && css.backgroundColor !== CLEAR ? css.backgroundColor : getComputedStyle(document.body).backgroundColor;
+
+  picture?.setAttribute('data-flying', '');
+  const copy = page.cloneNode(true) as HTMLElement;
+  picture?.removeAttribute('data-flying');
+  const flying = copy.querySelector<HTMLElement>('[data-flying]');
+  flying?.removeAttribute('data-flying');
+  // The pictures are already in the browser: show them at once, no lazy wait.
+  for (const img of copy.querySelectorAll('img')) {
+    img.loading = 'eager';
+    img.decoding = 'sync';
+  }
+  // Only the real page answers to these.
+  for (const el of [copy, ...copy.querySelectorAll('[data-page], [data-hero], [data-store-logo-spot], [id]')]) {
+    el.removeAttribute('data-page');
+    el.removeAttribute('data-hero');
+    el.removeAttribute('data-store-logo-spot');
+    el.removeAttribute('id');
+  }
+  const r = page.getBoundingClientRect();
+  Object.assign(copy.style, {
+    position: 'absolute',
+    margin: '0',
+    top: `${r.top - top}px`,
+    left: `${r.left - left}px`,
+    width: `${r.width}px`,
+  });
+
+  const el = document.createElement('div');
+  el.setAttribute('aria-hidden', 'true');
+  el.setAttribute('data-still', ''); // pictures in here never fade in (picture-fade.ts)
+  Object.assign(el.style, {
+    position: 'fixed',
+    zIndex: '39',
+    pointerEvents: 'none',
+    overflow: 'hidden',
+    top: `${top}px`,
+    left: `${left}px`,
+    width: `${Math.min(clip.right, window.innerWidth) - left}px`,
+    height: `${Math.min(clip.bottom, window.innerHeight) - top}px`,
+    borderRadius: css?.borderRadius ?? '0',
+    background: fill,
+  });
+  el.appendChild(copy);
+  document.body.appendChild(el);
+  // If the new page never comes, don't leave the old one standing.
+  const giveUp = setTimeout(dropOldPage, 4000);
+  leaving = { el, picture: flying, giveUp };
+}
+
+/** The new page is in: let the old one dissolve into it. */
+function fadeOldPage() {
+  const t = leaving;
+  if (!t) return;
+  leaving = null;
+  clearTimeout(t.giveUp);
+  // The real picture is on its way now; don't show it twice.
+  if (t.picture) t.picture.style.visibility = 'hidden';
+  t.el
+    .animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-out', fill: 'forwards' })
+    .finished.catch(() => {})
+    .finally(() => t.el.remove());
+}
+
 // ─── A store's logo, which may have to wait for the store ─────
 
 let logoTrip: { ghost: Ghost; path: string; giveUp: ReturnType<typeof setTimeout> } | null = null;
@@ -290,8 +392,10 @@ export function landPicture(pathname: string): void {
     if (t && t.path === pathname) {
       if (t.kind === 'product') landProduct(t);
       else landStore(t);
+      fadeOldPage();
       return;
     }
+    dropOldPage();
     // (A card scrolled out of view gets the fade instead.)
     if (back && goHome(back)) return;
     // Any other page change: a short, soft fade. Not on the first page, and
@@ -319,7 +423,8 @@ function softFade() {
 function landProduct(t: Trip) {
   const hero = visibleIn('[data-hero]');
   if (!hero || !t.image || !t.from) return;
-  fadeInPage();
+  // Under a dissolving copy of the old page the new one is already showing.
+  if (!leaving) fadeInPage();
   const hide = (on: boolean) => document.body.classList.toggle('hero-landing', on);
   fly(t.image, t.from, boxOf(hero), 'cover', hide, 440);
 }
@@ -454,12 +559,24 @@ function onPress(e: MouseEvent) {
   }
 }
 
+/** The press became a click that opens the product here: hold the old page. */
+function onClick(e: MouseEvent) {
+  if (!trip || trip.kind !== 'product' || e.button !== 0) return;
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !(e.target instanceof Element)) return;
+  const link = e.target.closest('a');
+  if (!link || link.pathname !== trip.path || link.target === '_blank') return;
+  const image = [...link.querySelectorAll('img')].find((img) => img.currentSrc === trip?.image);
+  holdOldPage(image ? pictureFrame(image, link) : null);
+}
+
 /** Start listening. mousedown, because a touch that scrolls never sends one. */
 export function watchCardPresses(): () => void {
   document.addEventListener('mousedown', onPress, true);
+  document.addEventListener('click', onClick, true);
   window.addEventListener('popstate', onBack);
   return () => {
     document.removeEventListener('mousedown', onPress, true);
+    document.removeEventListener('click', onClick, true);
     window.removeEventListener('popstate', onBack);
   };
 }

@@ -14,8 +14,11 @@
 
 const loading = new WeakSet<HTMLImageElement>();
 
+// The product page's main photo has the card's picture under it until it
+// loads; fading it in from nothing would blink through to grey. The still
+// copy of a page being left (peek.ts) shows its pictures as they were.
 function note(img: HTMLImageElement) {
-  if (!img.complete) loading.add(img);
+  if (!img.complete && !img.closest('[data-hero], [data-still]')) loading.add(img);
 }
 
 function noteAll(node: Node) {
