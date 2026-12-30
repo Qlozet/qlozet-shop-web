@@ -480,6 +480,15 @@ body.hero-landing [data-hero] {
   visibility: hidden;
 }
 
+/* The still copy of the page being left (lib/peek.ts): a copy would replay
+   every entrance animation from invisible, so nothing in it moves. */
+[data-still] *,
+[data-still] *::before,
+[data-still] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
 /* A store's logo is moving to its place on the cover (lib/peek.ts). */
 body.logo-landing [data-store-logo-spot] {
   visibility: hidden;
